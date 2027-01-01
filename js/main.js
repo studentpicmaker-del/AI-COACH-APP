@@ -1,12 +1,12 @@
 // App 啟動與換頁
 const ROUTES = {
-  coach:    { title: 'AI 教練',   load: () => import('./pages/coach.js?v=20270101-4') },
-  body:     { title: '身體',      load: () => import('./pages/body.js?v=20270101-4') },
-  food:     { title: '飲食',      load: () => import('./pages/food.js?v=20270101-4') },
-  exercise: { title: '運動',      load: () => import('./pages/exercise.js?v=20270101-4') },
-  score:    { title: '健康紀錄',  load: () => import('./pages/score.js?v=20270101-4') },
-  settings: { title: '設定',      load: () => import('./pages/settings.js?v=20270101-4') },
-  ai:       { title: 'AI 連線',   load: () => import('./pages/teacher.js?v=20270101-4') },
+  coach:    { title: 'AI 教練',   load: () => import('./pages/coach.js?v=20270101-5') },
+  body:     { title: '身體',      load: () => import('./pages/body.js?v=20270101-5') },
+  food:     { title: '飲食',      load: () => import('./pages/food.js?v=20270101-5') },
+  exercise: { title: '運動',      load: () => import('./pages/exercise.js?v=20270101-5') },
+  score:    { title: '健康紀錄',  load: () => import('./pages/score.js?v=20270101-5') },
+  settings: { title: '設定',      load: () => import('./pages/settings.js?v=20270101-5') },
+  ai:       { title: 'AI 連線',   load: () => import('./pages/teacher.js?v=20270101-5') },
 };
 const DEFAULT = 'coach';
 
@@ -41,7 +41,7 @@ async function navigate() {
 }
 
 // 啟動時套用使用者選的字體大小
-import('./pages/settings.js?v=20270101-4').then((m) => m.applyFont?.()).catch(() => {});
+import('./pages/settings.js?v=20270101-5').then((m) => m.applyFont?.()).catch(() => {});
 
 window.addEventListener('hashchange', navigate);
 navigate();
@@ -49,6 +49,6 @@ navigate();
 // 離線快取（PWA）。本機開發時 (localhost) 也啟用，方便測試離線。
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=20270101-4', { updateViaCache: 'none' }).catch((e) => console.warn('SW 註冊失敗', e));
+    navigator.serviceWorker.register('./sw.js?v=20270101-5', { updateViaCache: 'none' }).catch((e) => console.warn('SW 註冊失敗', e));
   });
 }

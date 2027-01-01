@@ -325,7 +325,7 @@ function manualCard() {
       if (String(sets.value).trim() !== '') { const q = readInt(sets, 1, 20, '組數'); if (q.err) return fail(q.err); s = q.n; }
       const ex = byId(exSel.value);
       const total = r.n * (s || 1);
-      const w = { exerciseId: ex.id, reps: r.n, quality: null, stars: 0, kcal: Math.round(total * ex.kcalPerRep * 10) / 10, manual: true };
+      const w = { exerciseId: ex.id, reps: r.n, repsPerSet: true, quality: null, stars: 0, kcal: Math.round(total * ex.kcalPerRep * 10) / 10, manual: true };
       if (s) w.sets = s;
       addWorkout(w);
       reps.value = ''; sets.value = '';

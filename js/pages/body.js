@@ -245,7 +245,7 @@ function weeklyMeasurementCard() {
       line('身高', 'heightCm', '公分'), line('體重', 'weightKg', '公斤')) : '',
     m ? h('details', { class: 'weekly-edit' }, h('summary', {}, '資料輸入錯誤？更正本週資料'), form) : form,
     h('p', { class: 'fine' }, '身體數據會自然波動，尤其在成長期間。變化只供觀察，不代表健康好壞，也不影響積分。'),
-    h('a', { class: 'link-btn', href: '#score' }, '前往每週健康目標與積分', icon('chevron')),
+    h('a', { class: 'link-btn', href: '#score?tab=weekly' }, '前往每週健康目標與積分', icon('chevron')),
     history.length > 1 ? h('details', { class: 'weekly-edit' }, h('summary', {}, '歷週身體觀察紀錄'),
       history.map(x => h('p', { class: 'small' }, x.measurement.date + '　' + (x.measurement.heightCm != null ? x.measurement.heightCm + ' 公分' : '—') + '　' + (x.measurement.weightKg != null ? x.measurement.weightKg + ' 公斤' : '—')))) : '');
 }

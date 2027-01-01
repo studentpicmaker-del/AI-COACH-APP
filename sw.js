@@ -1,18 +1,18 @@
 // 離線快取：第一次打開時把所有檔案存進手機，之後沒網路也能用。
 // 有網路時優先拿最新版（所以改程式後不用手動清快取），沒網路時用存好的版本。
-const CACHE = 'aicoach-v21-consent';
-const RELEASE = '20270101-4';
+const CACHE = 'aicoach-v22-health-records';
+const RELEASE = '20270101-5';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/pages.css', './css/ai.css', './css/food.css', './css/exercise.css',
-  './js/main.js', './js/store.js', './js/weekly.js', './js/profile-habits.js', './js/ui.js', './js/icons.js', './js/mascot.js', './js/quicklog.js', './js/activities.js', './js/health.js', './js/foods.js',
+  './js/main.js', './js/store.js', './js/weekly.js', './js/daily-health.js', './js/pages/health-records.js', './js/profile-habits.js', './js/ui.js', './js/icons.js', './js/mascot.js', './js/quicklog.js', './js/activities.js', './js/health.js', './js/foods.js',
   './js/sensor/index.js', './js/sensor/SensorSource.js', './js/sensor/MockSensor.js', './js/sensor/MqttSensor.js', './js/sensor/exercises.js',
   './js/ai/index.js', './js/ai/claude.js', './js/ai/openai.js', './js/ai/gemini.js',
   './js/pages/coach.js', './js/pages/body.js', './js/pages/food.js', './js/pages/exercise.js',
   './js/pages/score.js', './js/pages/settings.js', './js/pages/teacher.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   // 精確快取新版入口與路由，保留舊路徑的離線相容性。
-  './css/pages.css?v=' + RELEASE, './js/main.js?v=' + RELEASE,
+  './js/daily-health.js?v=' + RELEASE, './js/pages/health-records.js?v=' + RELEASE, './css/pages.css?v=' + RELEASE, './js/main.js?v=' + RELEASE,
   ...['coach', 'body', 'food', 'exercise', 'score', 'settings', 'teacher'].map(page => './js/pages/' + page + '.js?v=' + RELEASE),
 ];
 

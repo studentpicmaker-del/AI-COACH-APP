@@ -216,7 +216,7 @@ export function applyLog(parsed, profile = null) {
       bits.push(`${a.emoji} ${a.name} ${w.minutes} 分鐘`);
     } else {
       const ex = EXERCISES.find((e) => e.id === w.exerciseId);
-      rec = { id: newId(), time: now(), exerciseId: ex.id, reps: w.reps, quality: null, stars: 0, kcal: Math.round(w.reps * ex.kcalPerRep * 10) / 10, manual: true };
+      rec = { id: newId(), time: now(), exerciseId: ex.id, reps: w.reps, repsPerSet: false, quality: null, stars: 0, kcal: Math.round(w.reps * ex.kcalPerRep * 10) / 10, manual: true };
       if (w.sets) rec.sets = w.sets;
       bits.push(`${ex.emoji} ${ex.name} ${w.reps} 次${w.sets ? `（${w.sets} 組）` : ''}`);
       if (w.estimated) notes.push(`${ex.name}以每組 10 次估算，可以說「每組 15 下」讓我記得更準。`);
