@@ -1,6 +1,7 @@
 // AI 轉接層：頁面只要 import 這個檔，不用管是哪一家 AI 公司
 // key 只存在這支手機的瀏覽器（store 'teacher.ai'），絕對不寫進程式碼、不印到 console。
 import * as store from '../store.js';
+import { shareHabitRows, habitTip } from '../profile-habits.js';
 import * as claude from './claude.js';
 import * as openai from './openai.js';
 import * as gemini from './gemini.js';
@@ -148,6 +149,8 @@ export function summary() {
   } else {
     lines.push('使用者尚未填寫身高體重，可以請對方到「身體」頁填寫，或直接在對話中告訴你。');
   }
+  const preferences = shareHabitRows(p);
+  if (preferences.length) lines.push('使用者自願分享的生活偏好（不是診斷或要求，僅作一般習慣提示）：' + preferences.map(([name, value]) => name + '：' + value).join('；') + '。');
   const meals = day.meals || [];
   const s = health.scoreDay(day, p);
   lines.push(meals.length ? `今天吃了 ${meals.length} 餐：${meals.map((m) => m.name).join('、')}，共約 ${Math.round(s.eaten)} 大卡，蛋白質約 ${Math.round(meals.reduce((t, m) => t + mealProtein(m), 0))} 克。` : '今天尚未記錄飲食。');
@@ -178,7 +181,8 @@ function systemPrompt() {
     '7. 隱私：資料只存在這支手機的瀏覽器；只有和 AI 聊天或拍照時，那次的內容會送給 AI 服務商。不詢問、不記錄真實姓名、住址、學校、電話。',
     '8. 只根據下方資料回答數字（熱量、蛋白質、分數、時程），不要編造，也不要說「比上週多」這類沒有資料的比較。',
     '9. 你不是醫師。身體不適、受傷、疼痛、頭暈等請建議就醫' + (minor ? '，並告知家長。' : '。'),
-    '10. 建議要具體可執行（例如「晚餐多一份蔬菜」「快走 20 分鐘」）。',
+    '10. 依自願分享的生活習慣提供溫和、可執行的建議；尊重個人喜好、身體感受與休息需求。沒有資料時不要猜測。新增的生活習慣不得用來判定健康分數、推測疾病或改變體重與熱量目標。',
+    '11. 未滿 18 歲或年齡未知時，以健康成長、規律用餐、舒服的活動、休息與正向鼓勵為主；不提供熱量或體重目標、減重時程及限制飲食的建議。',
     '',
     '目前資料：',
     summary(),
@@ -644,6 +648,10 @@ export function localAnswer(text = '', p = store.getProfile(), day = store.getDa
   if (/膝蓋|關節|腰痛|背痛|長輩|老人|年紀大|爺爺|奶奶|阿公|阿嬤|骨質/.test(t)) return lowImpact(t, p);
   if (/高血壓|血壓|太鹹|很鹹|鹹|鹽|醬菜|鈉|醬油/.test(t)) return SALT;
   if (/血糖|糖尿病/.test(t)) return SUGAR;
+  if (/我的作息|我的睡眠習慣|我的運動偏好|我喜歡的運動|我的飲食習慣|建立習慣.{0,8}困難|我的生活習慣/.test(t)) {
+    const tip = habitTip(p, t) || habitTip(p);
+    if (tip) return tip;
+  }
   return dataAnswer(t, p, day);
 }
 

@@ -2,6 +2,7 @@
 import { h, toast, go, speak, incomingCall } from '../ui.js';
 import * as store from '../store.js';
 import * as ai from '../ai/index.js';
+import { habitTip, habitRows } from '../profile-habits.js';
 import { icon } from '../icons.js';
 import { mascot, moodOf } from '../mascot.js';
 import { scoreDay, ageMode } from '../health.js';
@@ -67,6 +68,7 @@ function todayMood(profile) {
 export function render(root) {
   let profile = store.getProfile();
   const greetText = h('p', { class: 'coach-greet-text' });
+  const habitNote = h('div', { class: 'coach-habits', hidden: true });
   let greet = '';
   const greetSpeak = h('span', {});
   const faceSlot = h('span', { class: 'coach-face-slot' });
@@ -74,6 +76,13 @@ export function render(root) {
     profile = store.getProfile();
     greet = ai.coachNudge({ profile, day: store.getDay() });
     greetText.textContent = greet;
+    habitNote.hidden = !profile;
+    if (profile) {
+      const tip = habitTip(profile);
+      habitNote.replaceChildren(h('strong', {}, '🌱 依你的生活習慣'),
+        h('p', { class: 'small' }, tip || '補充你的作息與運動偏好，教練就能提供更貼近生活的提示。'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => go('body') }, habitRows(profile).length ? '查看／更新生活習慣' : '補充生活習慣'));
+    }
     greetSpeak.replaceChildren(speakerBtn(greet));
     faceSlot.replaceChildren(mascot(todayMood(profile), 'coach-face'));
   }
@@ -290,6 +299,7 @@ export function render(root) {
           greetSpeak,
         ),
         greetText,
+        habitNote,
         h('button', { class: 'btn ghost block coach-call', type: 'button', onclick: () => incomingCall({
           ...ai.callOptions(store.getProfile(), store.getDay()),
           onAccept: (msg) => { addMsg('assistant', msg); drawChat(); },

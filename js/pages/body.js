@@ -1,6 +1,7 @@
 // 「身體」：第一次填基本資料；之後看身高、體重、BMI、每日建議熱量，並記錄今天體重。
 import { h, toast } from '../ui.js';
 import { icon } from '../icons.js';
+import { SLEEP, MEALS, SPORTS, BARRIERS, normalizeHabits, habitRows } from '../profile-habits.js';
 import { getProfile, setProfile, addWeight, updateDay, getWeights, todayKey } from '../store.js';
 import { calcBMI, bmiLevel, calcBMR, calcTDEE, dailyTarget, ACTIVITY, GOALS, ageMode, goalsFor, effectiveGoal, PACES, CONDITIONS, proteinTarget } from '../health.js';
 
@@ -9,7 +10,7 @@ let root = null;
 export function render(r) {
   root = r;
   const p = getProfile();
-  if (!p) showForm(null); else showInfo(p);
+  if (!p || !(p.age >= 2 && p.heightCm >= 50 && p.weightKg >= 10 && ['M', 'F'].includes(p.sex))) showForm(p || null); else showInfo(p);
 }
 
 // ---------- 顯示資料 ----------
@@ -33,6 +34,7 @@ function showInfo(p) {
         conds.length ? h('div', { class: 'cond-tags' }, conds.map((c) => h('span', { class: 'cond-tag' }, `${CONDITIONS[c].emoji} ${CONDITIONS[c].label}`))) : ''),
       h('button', { class: 'btn ghost', onclick: () => showForm(p) }, '編輯'),
     ),
+    habitCard(p),
     h('div', { class: 'card' },
       h('h2', {}, '⚖️ 記錄今天體重'),
       last ? h('p', { class: 'muted small' }, `上次：${last.date.slice(5).replace('-', '/')}　${last.kg} 公斤`) : '',
@@ -222,112 +224,189 @@ function saveWeight(p, val) {
   showInfo(getProfile());
 }
 
-// ---------- 填資料表單 ----------
-function showForm(old) {
-  const v = old || { goal: 'keep', activity: 'mid', sex: 'M' };
-  const state = { sex: v.sex || 'M', goal: v.goal || 'keep', activity: v.activity || 'mid', pace: v.pace || 'gentle',
-    conditions: new Set(v.conditions || []) };
+// ---------- 生活習慣摘要 ----------
+function habitCard(p) {
+  const rows = habitRows(p);
+  return h('section', { class: 'card habit-summary' },
+    h('div', { class: 'row between' }, h('h2', {}, '🌱 我的生活習慣'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => showForm(p, 1) }, '更新')),
+    rows.length ? h('dl', { class: 'habit-detail' }, rows.map(([label, value]) =>
+      h('div', {}, h('dt', {}, label), h('dd', {}, value)))) :
+      h('p', { class: 'muted small' }, '可以補充作息、睡眠、運動及飲食偏好，讓教練更認識你。'),
+    h('p', { class: 'fine' }, Number(p.age) >= 18 && p.shareHabitsWithAI === true
+      ? '你已同意在連線 AI 對話時分享這些生活習慣。可隨時改回只在此裝置使用。'
+      : '新增生活習慣只在這支裝置使用。'),
+    );
+}
 
-  const name = h('input', { type: 'text', maxlength: '12', placeholder: '選填', value: v.name || '' });
-  const age = h('input', { type: 'number', inputmode: 'numeric', min: '2', max: '110', placeholder: '歲', value: v.age ?? '' });
-  const height = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: '50', max: '230', placeholder: '公分', value: v.heightCm ?? '' });
-  const weight = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: '10', max: '250', placeholder: '公斤', value: v.weightKg ?? '' });
-
-  const segment = (key, options, after) => h('div', { class: 'segment', role: 'radiogroup' },
+// ---------- 三步驟初始設定／編輯 ----------
+function showForm(old, startStep = 0) {
+  const v = old || { goal: 'keep', activity: 'mid' };
+  const habits = normalizeHabits(v.habits);
+  const state = {
+    sex: v.sex || '', goal: v.goal || 'keep', activity: v.activity || 'mid',
+    pace: v.pace || 'gentle', conditions: new Set(v.conditions || []),
+    favoriteSports: new Set(habits.favoriteSports), barriers: new Set(habits.barriers),
+  };
+  let step = Math.max(0, Math.min(2, startStep));
+  const name = h('input', { type: 'text', id: 'profile-name', maxlength: '12', placeholder: '選填', value: v.name || '' });
+  const age = h('input', { type: 'number', id: 'profile-age', inputmode: 'numeric', min: '2', max: '110', placeholder: '歲', value: v.age ?? '' });
+  const height = h('input', { type: 'number', id: 'profile-height', inputmode: 'decimal', step: '0.1', min: '50', max: '230', placeholder: '公分', value: v.heightCm ?? '' });
+  const weight = h('input', { type: 'number', id: 'profile-weight', inputmode: 'decimal', step: '0.1', min: '10', max: '250', placeholder: '公斤', value: v.weightKg ?? '' });
+  const label = (forId, title) => h('label', { for: forId }, title);
+  const wake = h('input', { type: 'time', id: 'habit-wake', value: habits.wakeTime });
+  const bed = h('input', { type: 'time', id: 'habit-bed', value: habits.bedTime });
+  const select = (id, options, chosen) => h('select', { id }, h('option', { value: '', selected: !chosen }, '請選擇（選填）'),
+    Object.entries(options).map(([key, title]) => h('option', { value: key, selected: chosen === key }, title)));
+  const sleep = select('habit-sleep', SLEEP, habits.sleepQuality);
+  const meals = select('habit-meals', MEALS, habits.mealRegularity);
+  const share = h('input', { type: 'checkbox', id: 'habit-share' });
+  share.checked = Number(v.age) >= 18 && v.shareHabitsWithAI === true;
+  const shareBox = h('div', { class: 'habit-share' },
+    h('label', { for: 'habit-share' }, share, h('span', {}, '同意連線 AI 對話時分享這些生活習慣（選填）')),
+    h('p', { class: 'fine' }, '未勾選時，僅使用本機提示。未滿 18 歲或年齡未知時，新增生活習慣一律保留在此裝置。'));
+  const toTop = () => { const view = document.getElementById('view'); if (view) view.scrollTop = 0; window.scrollTo(0, 0); };
+  const segment = (key, options, after, title) => h('div', { class: 'segment', role: 'group', 'aria-label': title || key },
     Object.entries(options).map(([val, text]) => {
-      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(state[key] === val),
+      const b = h('button', { type: 'button', 'aria-pressed': String(state[key] === val),
         class: state[key] === val ? 'on' : '', onclick: () => {
           state[key] = val;
-          b.parentElement.querySelectorAll('button').forEach((c) => { c.classList.toggle('on', c === b); c.setAttribute('aria-checked', String(c === b)); });
+          b.parentElement.querySelectorAll('button').forEach((c) => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', String(c === b)); });
           after?.();
         } }, text);
       return b;
     }));
-
-  // 目標選項依年齡即時更新；減脂時才出現「減脂速度」
+  const chips = (options, values, title, exclusiveNone = false) => {
+    const box = h('div', { class: 'chip-wrap', role: 'group', 'aria-label': title });
+    const buttons = new Map();
+    Object.entries(options).forEach(([k, text]) => {
+      const b = h('button', { type: 'button', class: 'chip' + (values.has(k) ? ' on' : ''), 'aria-pressed': String(values.has(k)), onclick: () => {
+        if (values.has(k)) values.delete(k);
+        else { if (exclusiveNone && k === 'none') values.clear(); else if (exclusiveNone) values.delete('none'); values.add(k); }
+        buttons.forEach((c, key) => { c.classList.toggle('on', values.has(key)); c.setAttribute('aria-pressed', String(values.has(key))); });
+      } }, text);
+      buttons.set(k, b); box.append(b);
+    });
+    return box;
+  };
   const goalBox = h('div', {});
   const paceBox = h('div', {});
   const drawPace = () => {
     paceBox.replaceChildren();
-    if (state.goal !== 'lose') return;
+    if (Number(age.value) < 18 || state.goal !== 'lose') return;
     paceBox.append(h('label', {}, '減脂速度'),
-      segment('pace', Object.fromEntries(Object.entries(PACES).map(([k, x]) => [k, x.label])), drawPace),
+      segment('pace', Object.fromEntries(Object.entries(PACES).map(([k, x]) => [k, x.label])), drawPace, '減脂速度'),
       h('p', { class: 'fine' }, (PACES[state.pace] || PACES.gentle).hint));
   };
   const drawGoals = () => {
-    const opts = goalsFor({ age: Number(age.value) || v.age || 30 });
+    const a = Number(age.value);
+    const validAge = a >= 2 && a <= 110;
+    const safeAge = validAge ? a : 12;
+    const opts = goalsFor({ age: safeAge });
     if (!opts[state.goal]) state.goal = 'keep';
-    const m = ageMode({ age: Number(age.value) || 30 });
-    goalBox.replaceChildren(segment('goal', Object.fromEntries(Object.entries(opts).map(([k, g]) => [k, g.label])), drawPace),
-      m === 'child' ? h('p', { class: 'fine' }, '🌱 成長期以健康成長為主。') : m === 'teen' ? h('p', { class: 'fine' }, '🌱 未滿 18 歲不提供減脂目標。') : '');
+    const m = ageMode({ age: safeAge });
+    goalBox.replaceChildren(segment('goal', Object.fromEntries(Object.entries(opts).map(([k, g]) => [k, g.label])), drawPace, '健康目標'),
+      m === 'child' || m === 'teen' ? h('p', { class: 'fine' }, '🌱 成長期以健康成長、體能及生活習慣為主。') : '');
+    share.disabled = !validAge || a < 18;
+    if (share.disabled) share.checked = false;
     drawPace();
   };
+  // 初次顯示不因空白或尚未確認的年齡而預選成人目標。
   age.addEventListener('input', drawGoals);
   drawGoals();
 
-  const condChips = h('div', { class: 'chip-wrap' }, Object.entries(CONDITIONS).map(([k, c]) => {
-    const b = h('button', { type: 'button', class: 'chip' + (state.conditions.has(k) ? ' on' : ''), 'aria-pressed': String(state.conditions.has(k)), onclick: () => {
-      state.conditions.has(k) ? state.conditions.delete(k) : state.conditions.add(k);
-      b.classList.toggle('on', state.conditions.has(k)); b.setAttribute('aria-pressed', String(state.conditions.has(k)));
-    } }, `${c.emoji} ${c.label}`);
-    return b;
-  }));
-
-  const toTop = () => { const view = document.getElementById('view'); if (view) view.scrollTop = 0; window.scrollTo(0, 0); };
-
-  const form = h('form', { class: 'card', onsubmit: (e) => {
+  const conditions = Object.fromEntries(Object.entries(CONDITIONS).map(([k, c]) => [k, c.emoji + ' ' + c.label]));
+  const activityList = h('div', { class: 'option-list', role: 'group', 'aria-label': '平常活動量' },
+    Object.entries(ACTIVITY).map(([k, a]) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(state.activity === k), class: 'option' + (state.activity === k ? ' on' : ''), onclick: () => {
+        state.activity = k;
+        b.parentElement.querySelectorAll('.option').forEach((c) => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', String(c === b)); });
+      } }, h('span', { class: 'option-text' }, h('b', {}, a.label), h('span', { class: 'muted small' }, a.hint)), icon('check', 'option-check'));
+      return b;
+    }));
+  const panels = [
+    h('section', { class: 'profile-step' }, h('h2', {}, '👋 基本資料'),
+      h('p', { class: 'muted small' }, '先認識你的基本健康背景。請使用暱稱，不必提供真實姓名。'),
+      label('profile-name', '暱稱（選填）'), name,
+      h('div', { class: 'grid2' },
+        h('div', {}, label('profile-age', '年齡'), age),
+        h('div', {}, h('label', {}, '性別'), segment('sex', { M: '男', F: '女' }, null, '性別'))),
+      h('div', { class: 'grid2' },
+        h('div', {}, label('profile-height', '身高（公分）'), height),
+        h('div', {}, label('profile-weight', '體重（公斤）'), weight))),
+    h('section', { class: 'profile-step' }, h('h2', {}, '🌱 生活習慣'),
+      h('p', { class: 'muted small' }, '生活習慣可以選填，之後隨時修改。'),
+      h('div', { class: 'grid2' }, h('div', {}, label('habit-wake', '起床時間'), wake), h('div', {}, label('habit-bed', '睡覺時間'), bed)),
+      label('habit-sleep', '睡醒後的感受'), sleep,
+      h('label', {}, '平常活動量'), activityList,
+      h('label', {}, '喜歡的運動（可複選）'), chips(SPORTS, state.favoriteSports, '喜歡的運動'),
+      label('habit-meals', '三餐是否規律'), meals),
+    h('section', { class: 'profile-step' }, h('h2', {}, '🎯 健康目標'),
+      h('p', { class: 'muted small' }, '一起找到適合自己的習慣，不必和別人比較。'),
+      h('label', {}, '目標'), goalBox, paceBox,
+      h('label', {}, '建立健康習慣時遇到的困難（選填，可複選）'), chips(BARRIERS, state.barriers, '建立健康習慣的困難', true),
+      h('label', {}, '健康狀況（選填，可複選）'), chips(conditions, state.conditions, '健康狀況'),
+      shareBox,
+      h('p', { class: 'fine' }, '新增生活習慣用於個人化提示，不作為診斷、身體評分或體重目標計算。'))];
+  const error = h('p', { class: 'profile-error', role: 'alert', hidden: true });
+  const steps = h('div', { class: 'profile-stepper', 'aria-label': '設定進度' });
+  const progress = h('progress', { class: 'profile-progress', max: 3, value: 1, 'aria-label': '設定進度' });
+  const back = h('button', { class: 'btn ghost', type: 'button', onclick: () => { step--; displayStep(); } }, '上一步');
+  const next = h('button', { class: 'btn', type: 'submit' }, '');
+  function displayStep() {
+    panels.forEach((p, j) => { p.hidden = j !== step; });
+    steps.replaceChildren(['基本資料', '生活習慣', '健康目標'].map((title, j) =>
+      h('span', { class: j === step ? 'current' : j < step ? 'complete' : '', 'aria-current': j === step ? 'step' : null }, (j + 1) + ' ' + title)));
+    progress.value = step + 1;
+    back.hidden = step === 0;
+    next.textContent = step < 2 ? '下一步 →' : old ? '儲存設定' : '完成設定';
+    error.hidden = true; toTop();
+  }
+  function invalid(message, field) {
+    error.textContent = message; error.hidden = false; toast(message); field?.focus();
+    return false;
+  }
+  function validBasic() {
+    if (!age.value || !age.checkValidity() || !(Number(age.value) >= 2 && Number(age.value) <= 110)) return invalid('請輸入有效年齡（2–110 歲）', age);
+    if (!['M','F'].includes(state.sex)) return invalid('請選擇性別');
+    if (!height.value || !height.checkValidity() || !(Number(height.value) >= 50 && Number(height.value) <= 230)) return invalid('請輸入有效的身高', height);
+    if (!weight.value || !weight.checkValidity() || !(Number(weight.value) >= 10 && Number(weight.value) <= 250)) return invalid('請輸入有效的體重', weight);
+    return true;
+  }
+  const form = h('form', { class: 'card profile-wizard', novalidate: true, onsubmit: (e) => {
     e.preventDefault();
+    if (step === 0 && !validBasic()) return;
+    if (step < 2) { step++; if (step === 2) drawGoals(); displayStep(); return; }
+    // 從編輯生活習慣直接進入時，也要重新驗證基本資料。
+    if (!validBasic()) { step = 0; displayStep(); validBasic(); return; }
     const p = {
-      ...(old || {}),
-      name: name.value.trim(),
-      age: Number(age.value), sex: state.sex,
+      ...(old || {}), name: name.value.trim(), age: Number(age.value), sex: state.sex,
       heightCm: Math.round(Number(height.value) * 10) / 10,
       weightKg: Math.round(Number(weight.value) * 10) / 10,
-      goal: state.goal, activity: state.activity,
-      pace: state.goal === 'lose' ? state.pace : undefined,
+      goal: state.goal, activity: state.activity, pace: state.goal === 'lose' ? state.pace : undefined,
       conditions: [...state.conditions],
+      habits: normalizeHabits({ wakeTime: wake.value, bedTime: bed.value, sleepQuality: sleep.value, mealRegularity: meals.value,
+        favoriteSports: [...state.favoriteSports], barriers: [...state.barriers] }),
+      shareHabitsWithAI: Number(age.value) >= 18 && share.checked,
     };
-    if (p.pace === undefined) delete p.pace;
-    if (!(p.age >= 2 && p.age <= 110)) return toast('請輸入年齡');
-    if (!(p.heightCm >= 50 && p.heightCm <= 230)) return toast('請輸入身高（公分）');
-    if (!(p.weightKg >= 10 && p.weightKg <= 250)) return toast('請輸入體重（公斤）');
     if (!goalsFor(p)[p.goal]) p.goal = 'keep';
-    if (ageMode(p) === 'child' || ageMode(p) === 'teen') delete p.goalWeightKg;
+    if (p.goal !== 'lose' || p.age < 18) delete p.pace;
+    if (p.age < 18) delete p.goalWeightKg;
     setProfile(p);
     if (!old || old.weightKg !== p.weightKg) {
-      addWeight(p.weightKg);
-      updateDay((d) => { d.weightKg = p.weightKg; });
+      addWeight(p.weightKg); updateDay((d) => { d.weightKg = p.weightKg; });
     }
     toast(old ? '資料已更新' : '資料已建立');
-    showInfo(p);
-    toTop();
+    if (old) { showInfo(p); toTop(); } else location.hash = '#coach';
   } },
-    h('h2', {}, old ? '編輯基本資料' : '建立基本資料'),
-    !old ? h('p', { class: 'muted small' }, '用來計算 BMI 與每日建議熱量。資料只存在這支手機。') : '',
-    h('label', {}, '暱稱'), name,
-    h('div', { class: 'grid2' },
-      h('div', {}, h('label', {}, '年齡'), age),
-      h('div', {}, h('label', {}, '性別'), segment('sex', { M: '男', F: '女' })),
-    ),
-    h('div', { class: 'grid2' },
-      h('div', {}, h('label', {}, '身高（公分）'), height),
-      h('div', {}, h('label', {}, '體重（公斤）'), weight),
-    ),
-    h('label', {}, '目標'), goalBox, paceBox,
-    h('label', {}, '平常活動量'),
-    h('div', { class: 'option-list' },
-      Object.entries(ACTIVITY).map(([k, a]) => {
-        const b = h('button', { type: 'button', class: 'option' + (state.activity === k ? ' on' : ''), onclick: () => {
-          state.activity = k;
-          b.parentElement.querySelectorAll('.option').forEach((c) => c.classList.toggle('on', c === b));
-        } }, h('span', { class: 'option-text' }, h('b', {}, a.label), h('span', { class: 'muted small' }, a.hint)), icon('check', 'option-check'));
-        return b;
-      })),
-    h('label', {}, '健康狀況（選填，可複選）'), condChips,
-    h('p', { class: 'fine' }, '教練會依這些情況調整飲食與運動建議。'),
-    h('button', { class: 'btn block mt-lg', type: 'submit' }, old ? '儲存' : '完成'),
-    old ? h('button', { class: 'btn ghost block mt', type: 'button', onclick: () => { showInfo(old); toTop(); } }, '取消') : '',
-  );
+    h('h2', {}, old ? '編輯個人設定' : '讓教練更認識你'),
+    steps, progress, panels, error,
+    h('div', { class: 'profile-actions' }, back, next),
+    old ? h('button', { class: 'btn ghost block mt', type: 'button', onclick: () => {
+      if (old.age >= 2 && old.heightCm >= 50 && old.weightKg >= 10 && ['M','F'].includes(old.sex)) showInfo(old);
+      else location.hash = '#coach';
+      toTop();
+    } }, '取消') : '');
   root.replaceChildren(form);
-  toTop();
+  displayStep();
 }
