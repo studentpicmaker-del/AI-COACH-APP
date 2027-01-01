@@ -381,7 +381,7 @@ function showForm(old, startStep = 0) {
   const next = h('button', { class: 'btn', type: 'submit' }, '');
   function displayStep() {
     panels.forEach((p, j) => { p.hidden = j !== step; });
-    steps.replaceChildren(['基本資料', '生活習慣', '健康目標'].map((title, j) =>
+    steps.replaceChildren(...['基本資料', '生活習慣', '健康目標'].map((title, j) =>
       h('span', { class: j === step ? 'current' : j < step ? 'complete' : '', 'aria-current': j === step ? 'step' : null }, (j + 1) + ' ' + title)));
     progress.value = step + 1;
     back.hidden = step === 0;
