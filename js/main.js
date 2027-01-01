@@ -8,7 +8,7 @@ document.querySelectorAll('.tabbar a').forEach(link=>{
 });
 // App 啟動與換頁
 const ROUTES = {
-  coach:    { title: 'AI 教練',   load: () => import('./pages/coach.js?v=20270101-10') },
+  coach:    { title: '我的健康教練',   load: () => import('./pages/coach.js?v=20270101-10') },
   body:     { title: '身體',      load: () => import('./pages/body.js?v=20270101-10') },
   food:     { title: '飲食',      load: () => import('./pages/food.js?v=20270101-10') },
   exercise: { title: '運動',      load: () => import('./pages/exercise.js?v=20270101-10') },
