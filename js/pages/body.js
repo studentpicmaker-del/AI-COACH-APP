@@ -208,8 +208,8 @@ function bmiTip(lv, age, mode) {
 // 每週的身高、體重只保留一個測量快照；更正不增加測量次數，也不影響計分。
 function weeklyMeasurementCard() {
   const w = getWeek(), m = w.measurement, prev = lastMeasurement(w.key);
-  const height = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: 50, max: 230, value: m?.heightCm ?? '', placeholder: '選填', 'aria-label': '本週身高（公分）' });
-  const weight = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: 10, max: 250, value: m?.weightKg ?? '', placeholder: '選填', 'aria-label': '本週體重（公斤）' });
+  const height = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: 50, max: 230, value: m?.heightCm ?? '', placeholder: '填選', 'aria-label': '本週身高（公分）' });
+  const weight = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: 10, max: 250, value: m?.weightKg ?? '', placeholder: '填選', 'aria-label': '本週體重（公斤）' });
   const line = (label, field, unit) => {
     const now = m?.[field], before = prev?.[field];
     const dx = now != null && before != null ? Math.round((now - before) * 10) / 10 : null;
@@ -235,12 +235,12 @@ function weeklyMeasurementCard() {
   } }, h('div', { class: 'grid2' },
     h('div', {}, h('label', {}, '身高（公分）'), height),
     h('div', {}, h('label', {}, '體重（公斤）'), weight)),
-    h('p', { class: 'fine' }, '選填至少一項即可。使用相同測量方式較容易比較。'),
+    h('p', { class: 'fine' }, '填選至少一項即可。使用相同測量方式較容易比較。'),
     h('button', { class: 'btn block', type: 'submit' }, m ? '更正本週測量資料' : '儲存本週測量資料'));
   return h('div', { class: 'card' },
     h('h2', {}, picture('body'),'每週身體觀察'),
     h('p', { class: 'small muted' }, weekLabel(w.key)),
-    h('p', { class: 'small' }, m ? '本週已測量（' + m.date + '），不必再次量測。' : '每週選一天測量身高或體重，依自己的需要選填。'),
+    h('p', { class: 'small' }, m ? '本週已測量（' + m.date + '），不必再次量測。' : '每週選一天測量身高或體重，依自己的需要填選。'),
     m ? h('div', { class: 'weekly-compare' },
       h('p', { class: 'fine' }, prev ? '比較上次實際紀錄（' + prev.date + '）' : '這是第一筆週測量紀錄'),
       line('身高', 'heightCm', '公分'), line('體重', 'weightKg', '公斤')) : '',
@@ -276,21 +276,21 @@ function showForm(old, startStep = 0) {
     favoriteSports: new Set(habits.favoriteSports), barriers: new Set(habits.barriers),
   };
   let step = Math.max(0, Math.min(2, startStep));
-  const name = h('input', { type: 'text', id: 'profile-name', maxlength: '12', placeholder: '選填', value: v.name || '' });
+  const name = h('input', { type: 'text', id: 'profile-name', maxlength: '12', placeholder: '填選', value: v.name || '' });
   const age = h('input', { type: 'number', id: 'profile-age', inputmode: 'numeric', min: '2', max: '110', placeholder: '歲', value: v.age ?? '' });
   const height = h('input', { type: 'number', id: 'profile-height', inputmode: 'decimal', step: '0.1', min: '50', max: '230', placeholder: '公分', value: v.heightCm ?? '' });
   const weight = h('input', { type: 'number', id: 'profile-weight', inputmode: 'decimal', step: '0.1', min: '10', max: '250', placeholder: '公斤', value: v.weightKg ?? '' });
   const label = (forId, title) => h('label', { for: forId }, title);
   const wake = h('input', { type: 'time', id: 'habit-wake', value: habits.wakeTime });
   const bed = h('input', { type: 'time', id: 'habit-bed', value: habits.bedTime });
-  const select = (id, options, chosen) => h('select', { id }, h('option', { value: '', selected: !chosen }, '請選擇（選填）'),
+  const select = (id, options, chosen) => h('select', { id }, h('option', { value: '', selected: !chosen }, '請選擇（填選）'),
     Object.entries(options).map(([key, title]) => h('option', { value: key, selected: chosen === key }, title)));
   const sleep = select('habit-sleep', SLEEP, habits.sleepQuality);
   const meals = select('habit-meals', MEALS, habits.mealRegularity);
   const share = h('input', { type: 'checkbox', id: 'habit-share' });
   share.checked = Number(v.age) >= 18 && v.shareHabitsWithAI === true;
   const shareChoice = h('div', {},
-    h('label', { for: 'habit-share' }, share, h('span', {}, '同意在連線 AI 對話時分享新增的生活習慣（選填）')),
+    h('label', { for: 'habit-share' }, share, h('span', {}, '同意在連線 AI 對話時分享新增的生活習慣（填選）')),
     h('p', { class: 'fine' }, '不勾選也能完成設定；新增生活習慣會只在此裝置使用。可隨時變更。'));
   const shareLocalNote = h('p', { class: 'fine', role: 'status' }, '🔒 新增的生活習慣只在這支裝置使用，不會傳給外部 AI。不需要勾選，可以直接完成或儲存設定。');
   const shareBox = h('div', { class: 'habit-share' },
@@ -360,7 +360,7 @@ function showForm(old, startStep = 0) {
   const panels = [
     h('section', { class: 'profile-step' }, h('h2', {}, '👋 基本資料'),
       h('p', { class: 'muted small' }, '用暱稱就好，不必填真名。'),
-      label('profile-name', '暱稱（選填）'), name,
+      label('profile-name', '暱稱（填選）'), name,
       h('div', { class: 'grid2' },
         h('div', {}, label('profile-age', '年齡'), age),
         h('div', {}, h('label', {}, '性別'), segment('sex', { M: '男', F: '女' }, null, '性別'))),
@@ -368,7 +368,7 @@ function showForm(old, startStep = 0) {
         h('div', {}, label('profile-height', '身高（公分）'), height),
         h('div', {}, label('profile-weight', '體重（公斤）'), weight))),
     h('section', { class: 'profile-step' }, h('h2', {}, '🌱 生活習慣'),
-      h('p', { class: 'muted small' }, '生活習慣可以選填，之後隨時修改。'),
+      h('p', { class: 'muted small' }, '生活習慣可以填選，之後隨時修改。'),
       h('div', { class: 'grid2' }, h('div', {}, label('habit-wake', '起床時間'), wake), h('div', {}, label('habit-bed', '睡覺時間'), bed)),
       label('habit-sleep', '睡醒後的感受'), sleep,
       h('label', {}, '平常活動量'), activityList,
@@ -377,8 +377,8 @@ function showForm(old, startStep = 0) {
     h('section', { class: 'profile-step' }, h('h2', {}, '🎯 健康目標'),
       h('p', { class: 'muted small' }, '一起找到適合自己的習慣，不必和別人比較。'),
       h('label', {}, '目標'), goalBox, paceBox,
-      h('label', {}, '建立健康習慣時遇到的困難（選填，可複選）'), chips(BARRIERS, state.barriers, '建立健康習慣的困難', true),
-      h('label', {}, '健康狀況（選填，可複選）'), chips(conditions, state.conditions, '健康狀況'),
+      h('label', {}, '建立健康習慣時遇到的困難（填選，可複選）'), chips(BARRIERS, state.barriers, '建立健康習慣的困難', true),
+      h('label', {}, '健康狀況（填選，可複選）'), chips(conditions, state.conditions, '健康狀況'),
       shareBox,
       h('p', { class: 'fine' }, '新增生活習慣用於個人化提示，不作為診斷、身體評分或體重目標計算。'))];
   const error = h('p', { class: 'profile-error', role: 'alert', hidden: true });
