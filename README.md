@@ -2,7 +2,7 @@
 
 住在手機裡的 AI 健康教練，給國小學生用。
 
-**線上網址：https://kucuchen.github.io/ai-coach-app/** （用 iPhone Safari 打開）
+**線上網址：https://studentpicmaker-del.github.io/AI-COACH-APP/** （用 iPhone Safari 打開）
 可以記錄身高體重、吃了什麼、做了什麼運動，每天打分數、集點換獎勵，也可以跟 AI 教練聊天。
 
 - 用 iPhone 的 Safari 或 Android 的 Chrome 打開就能用，可以「加到主畫面」像 App 一樣。
