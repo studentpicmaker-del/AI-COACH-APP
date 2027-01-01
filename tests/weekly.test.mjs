@@ -78,8 +78,9 @@ console.log('Mocked AI integration passed.');
 assert.doesNotMatch(ai.summary(),/每週健康紀錄/);
 // Minimal DOM smoke checks catch missing imports and render-time exceptions.
 class Element {
-  constructor(tag, text='') { this.tagName=tag; this.children=[]; this.attrs={}; this.classList={add(){},remove(){},toggle(){}}; this.style={}; this.text=text; }
-  addEventListener() {}
+  constructor(tag, text='') { this.tagName=tag; this.children=[]; this.attrs={}; this.classList={add(){},remove(){},toggle(){}}; this.style={}; this.text=text; this.listeners={}; }
+  addEventListener(event,fn) { (this.listeners[event] ||= []).push(fn); }
+  emit(event) { for (const fn of this.listeners[event] || []) fn({target:this,preventDefault(){}}); }
   setAttribute(k,v) { this.attrs[k]=String(v); if(k==='value') this._value=String(v); }
   get value() { return this._value ?? (this.tagName==='select' ? (this.children.find(x=>'selected' in x.attrs) || this.children[0])?.value ?? '' : ''); }
   set value(v) { this._value=String(v); }
@@ -101,9 +102,37 @@ score.leave();
 globalThis.location.hash='#score';
 score.render(root);
 assert.match(root.textContent,/儲存每日紀錄/);
+const nodes=(el)=>[el,...el.children.filter(x=>x instanceof Element).flatMap(nodes)];
+const find=(pred)=>nodes(root).find(pred);
+const click=(label)=>{const button=find(x=>x.tagName==='button'&&x.textContent===label);assert.ok(button,label);button.emit('click');};
+const byAttr=(key,value)=>find(x=>x.attrs[key]===value);
+assert.ok(!find(x=>x.className==='record-calendar'),'日曆只在歷史頁顯示');
+assert.equal(byAttr('aria-controls','record-panel-sleep').attrs['aria-expanded'],'true');
+assert.equal(byAttr('aria-controls','record-panel-meals').attrs['aria-expanded'],'false');
+const bed=byAttr('aria-label','前一晚入睡時間');bed.value='23:00';
+find(x=>x.tagName==='form'&&x.className==='health-form ordered-health-form').emit('input');
+click('下一項 →');
+assert.equal(bed.value,'23:00');
+assert.equal(byAttr('aria-controls','record-panel-sleep').attrs['aria-expanded'],'false');
+assert.equal(byAttr('aria-controls','record-panel-meals').attrs['aria-expanded'],'true');
+globalThis.confirm=()=>false;click('歷史紀錄');
+assert.match(root.textContent,/尚未儲存/);
+assert.equal(bed.value,'23:00');
+globalThis.confirm=()=>true;click('歷史紀錄');
+assert.ok(find(x=>x.className==='record-calendar'));
+byAttr('aria-label','上一個月').emit('click');
+const pastDate=find(x=>x.tagName==='button'&&x.className?.startsWith('record-date')&&x.attrs.disabled===undefined);
+assert.ok(pastDate);pastDate.emit('click');
+assert.match(root.textContent,/歷史生活紀錄/);
+click('回到今天');assert.match(root.textContent,/今日生活紀錄/);
+click('本週回顧');const heads=nodes(root).filter(x=>x.tagName==='h2').map(x=>x.textContent);
+assert.deepEqual(heads,['本週健康目標','本週健康摘要','教練的每週建議','積分與獎勵']);
+click('歷史紀錄');click('趨勢圖');assert.match(root.textContent,/長期健康趨勢/);
+click('近三月');assert.equal(nodes(root).filter(x=>x.className==='health-chart-row').length,9);
+click('歷週回顧');assert.match(root.textContent,/歷週回顧/);
 score.leave();
 body.render(root);
 assert.match(root.textContent,/我的生活習慣/);
 assert.match(root.textContent,/每週身體觀察/);
 assert.match(root.textContent,/儲存本週測量資料/);
-console.log('Merged score/body DOM smoke tests passed.');
+console.log('Ordered navigation tests passed: one open panel, input preserved, discard guard, calendar date selection, weekly sequence, trends and body page.');
