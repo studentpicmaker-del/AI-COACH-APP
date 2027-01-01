@@ -1,3 +1,4 @@
+import { picture } from '../pictures.js?v=20270101-10';
 // 「身體」：第一次填基本資料；之後看身高、體重、BMI、每日建議熱量，並記錄每週身體觀察。
 import { h, toast } from '../ui.js';
 import { getWeek, getWeeks, weekLabel, lastMeasurement, saveWeeklyMeasurement } from '../weekly.js';
@@ -237,7 +238,7 @@ function weeklyMeasurementCard() {
     h('p', { class: 'fine' }, '選填至少一項即可。使用相同測量方式較容易比較。'),
     h('button', { class: 'btn block', type: 'submit' }, m ? '更正本週測量資料' : '儲存本週測量資料'));
   return h('div', { class: 'card' },
-    h('h2', {}, '📏 每週身體觀察'),
+    h('h2', {}, picture('body'),'每週身體觀察'),
     h('p', { class: 'small muted' }, weekLabel(w.key)),
     h('p', { class: 'small' }, m ? '本週已測量（' + m.date + '），不必再次量測。' : '每週選一天量測身高或體重，依自己的需要選填。'),
     m ? h('div', { class: 'weekly-compare' },
@@ -254,7 +255,7 @@ function weeklyMeasurementCard() {
 function habitCard(p) {
   const rows = habitRows(p);
   return h('section', { class: 'card habit-summary' },
-    h('div', { class: 'row between' }, h('h2', {}, '🌱 我的生活習慣'),
+    h('div', { class: 'row between' }, h('h2', {}, picture('habit'),'我的生活習慣'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => showForm(p, 1) }, '更新')),
     rows.length ? h('dl', { class: 'habit-detail' }, rows.map(([label, value]) =>
       h('div', {}, h('dt', {}, label), h('dd', {}, value)))) :
@@ -358,7 +359,7 @@ function showForm(old, startStep = 0) {
     }));
   const panels = [
     h('section', { class: 'profile-step' }, h('h2', {}, '👋 基本資料'),
-      h('p', { class: 'muted small' }, '先認識你的基本健康背景。請使用暱稱，不必提供真實姓名。'),
+      h('p', { class: 'muted small' }, '用暱稱就好，不必填真名。'),
       label('profile-name', '暱稱（選填）'), name,
       h('div', { class: 'grid2' },
         h('div', {}, label('profile-age', '年齡'), age),
@@ -388,7 +389,7 @@ function showForm(old, startStep = 0) {
   function displayStep() {
     panels.forEach((p, j) => { p.hidden = j !== step; });
     steps.replaceChildren(...['基本資料', '生活習慣', '健康目標'].map((title, j) =>
-      h('span', { class: j === step ? 'current' : j < step ? 'complete' : '', 'aria-current': j === step ? 'step' : null }, (j + 1) + ' ' + title)));
+      h('span', { class: j === step ? 'current' : j < step ? 'complete' : '', 'aria-current': j === step ? 'step' : null }, picture(['body','habit','goal'][j]), (j + 1) + ' ' + title)));
     progress.value = step + 1;
     back.hidden = step === 0;
     next.textContent = step < 2 ? '下一步 →' : old ? '儲存設定' : '完成設定';

@@ -1,3 +1,4 @@
+import { picture } from '../pictures.js?v=20270101-10';
 // 健康紀錄介面：獨立於原本的每週目標／積分功能。
 import { h, toast } from '../ui.js';
 import { todayKey, getDay, setViewDate } from '../store.js';
@@ -17,10 +18,10 @@ const stat = (label,value,unit,detail) => h('div',{class:'health-stat'},h('div',
 // 主分頁只負責導覽，不再重複顯示目標與積分。
 export function recordTabs(tab,change) {
   return h('div',{class:'record-nav-card'},
-    h('nav',{class:'record-tabs primary-record-tabs','aria-label':'健康紀錄分頁'},[['daily','今日紀錄'],['weekly','本週回顧'],['history','歷史紀錄']].map(([id,label])=>h('button',{type:'button',class:tab===id?'active':'','aria-pressed':String(tab===id),onclick:()=>change(id)},label))));
+    h('nav',{class:'record-tabs primary-record-tabs','aria-label':'健康紀錄分頁'},[['daily','今日紀錄'],['weekly','本週回顧'],['history','歷史紀錄']].map(([id,label])=>h('button',{type:'button',class:tab===id?'active':'','aria-pressed':String(tab===id),onclick:()=>change(id)},picture(id),label))));
 }
 export function historyTabs(section,change) {
-  return h('nav',{class:'record-tabs history-record-tabs','aria-label':'歷史紀錄分類'},[['calendar','日曆'],['trend','趨勢圖'],['weeks','歷週回顧']].map(([id,label])=>h('button',{type:'button',class:section===id?'active':'','aria-pressed':String(section===id),onclick:()=>change(id)},label)));
+  return h('nav',{class:'record-tabs history-record-tabs','aria-label':'歷史紀錄分類'},[['calendar','日曆'],['trend','趨勢圖'],['weeks','歷週回顧']].map(([id,label])=>h('button',{type:'button',class:section===id?'active':'','aria-pressed':String(section===id),onclick:()=>change(id)},picture(id),label)));
 }
 export function calendarCard(state,draw,onSelect) {
   const month=state.month, today=todayKey(), first=dateObj(month+'-01');
@@ -69,21 +70,21 @@ export function dailyCard(state,draw,actions) {
     const sub=h('span',{class:'record-group-summary'},summary());
     const arrow=h('span',{class:'record-group-arrow','aria-hidden':'true'},'⌄');
     const button=h('button',{type:'button',class:'record-group-button','aria-expanded':'false','aria-controls':'record-panel-'+key,onclick:()=>openGroup(state.activeGroup===key?null:key)},
-      h('span',{class:'record-group-label'},h('strong',{},title),sub),arrow);
+      picture(key),h('span',{class:'record-group-label'},h('strong',{},title),sub),arrow);
     const panel=h('div',{class:'record-group-panel',id:'record-panel-'+key,hidden:true},content,
       next?h('button',{type:'button',class:'record-next',onclick:()=>openGroup(next,true)},'下一項 →'):'');
     groups.push({key,button,panel,arrow,sub,summary});
     return h('div',{class:'record-group'},button,panel);
   }
-  const sleepGroup=group('sleep','🌙 睡眠與作息',()=>{
+  const sleepGroup=group('sleep','睡眠與作息',()=>{
     const val=sleepHours(bed.value,wake.value);
     return [val!=null?formatMetric(val,1)+' 小時':(bed.value||wake.value?'已填時間':''),SLEEP_QUALITY[quality.value]].filter(Boolean).join('・')||'未填寫';
   },[h('div',{class:'grid2'},field('前一晚入睡',bed),field('當天起床',wake)),duration,field('睡眠品質',quality)],'meals');
-  const mealsGroup=group('meals','🍱 飲食與飲水',()=>[MEAL_RHYTHM[meals.value],water.value!==''?water.value+' 毫升':''].filter(Boolean).join('・')||'未填寫',
+  const mealsGroup=group('meals','飲食與飲水',()=>[MEAL_RHYTHM[meals.value],water.value!==''?water.value+' 毫升':''].filter(Boolean).join('・')||'未填寫',
     [h('div',{class:'grid2'},field('用餐規律',meals),field('飲水量（毫升）',water))],'mood');
-  const moodGroup=group('mood','😊 心情與精神',()=>[MOODS[mood.value],ENERGY[energy.value]].filter(Boolean).join('・')||'未填寫',
+  const moodGroup=group('mood','心情與精神',()=>[MOODS[mood.value],ENERGY[energy.value]].filter(Boolean).join('・')||'未填寫',
     [h('div',{class:'grid2'},field('心情',mood),field('精神狀態',energy))],'other');
-  const otherGroup=group('other','💚 休息與備註',()=>[rest.checked?'休息日':'',note.value.trim()?'已有備註':''].filter(Boolean).join('・')||'選填',
+  const otherGroup=group('other','休息與備註',()=>[rest.checked?'休息日':'',note.value.trim()?'已有備註':''].filter(Boolean).join('・')||'選填',
     [h('label',{class:'health-rest'},rest,'今天沒有運動，安排休息'),field('備註（僅本機）',note)],null);
   const filled=!!(v.bed||v.wake||v.sleepQuality||v.mealRhythm||v.waterMl!=null||v.mood||v.energy||v.restDay||v.note);
   if(state.activeGroup===undefined) state.activeGroup=filled?null:'sleep';
@@ -100,17 +101,17 @@ export function dailyCard(state,draw,actions) {
     h('button',{type:'submit',class:'btn block'},'儲存每日紀錄'));
   const refresh=()=>{state.dirty=true;status.textContent='尚未儲存';status.className='record-status pending';groups.forEach(g=>{g.sub.textContent=g.summary();});};
   form.addEventListener('input',refresh);form.addEventListener('change',refresh);
-  const dateActions=h('div',{class:'record-date-actions'},!isToday?h('button',{type:'button',class:'record-text-button',onclick:actions.today},'回到今天'):'',h('button',{type:'button',class:'record-text-button',onclick:actions.calendar},'查看日曆 ›'));
+  const dateActions=h('div',{class:'record-date-actions'},h('button',{type:'button',class:'record-text-button jump-trend',onclick:actions.trend},picture('trend'),'看折線圖'),!isToday?h('button',{type:'button',class:'record-text-button',onclick:actions.today},'回到今天'):'',h('button',{type:'button',class:'record-text-button',onclick:actions.calendar},'查看日曆 ›'));
   return h('section',{class:'card daily-record-card'},h('div',{class:'row between record-date-head'},h('div',{},h('h2',{},isToday?'今日生活紀錄':'歷史生活紀錄'),h('p',{class:'small muted'},titleDate(d))),
     status),
-    dateActions,h('p',{class:'fine daily-guide'},'點選想填寫的項目，填好後儲存。'),form);
+    dateActions,form);
 }
 export function linkedRecordsCard(state,canLeave) {
   const d=state.date, data=dayHealth(d);
   const go=route=>{if(!canLeave()) return;setViewDate(d);location.hash='#'+route;};
   const exercises=data.workouts.map(w=>h('li',{class:'health-list-row'},h('div',{},h('strong',{},workoutLabel(w,byId)),h('div',{class:'fine'},(w.time||'')+(w.sensor?'　感測器':'　手動紀錄')))));
   const foods=data.meals.map(m=>h('li',{class:'health-list-row'},h('strong',{},m.name||'餐點'),h('span',{class:'fine'},m.time||'')));
-  return h('section',{class:'card linked-records-card'},h('h2',{},'同步紀錄'),
+  return h('section',{class:'card linked-records-card'},h('h2',{},picture('habit'),'同步紀錄'),
     h('p',{class:'fine'},'由飲食、運動頁自動帶入，不必重複輸入。'),
     h('div',{class:'health-stats'},stat('活動時間',formatMetric(data.minutes),'分鐘',data.estimated?'含估計':''),stat('跳繩次數',formatMetric(data.rope),'下',data.ropeSessions?'感測器 '+data.sensorRope+' 下':'')),
     h('div',{class:'record-link-row'},h('span',{},'運動 '+data.workouts.length+' 筆'),h('button',{type:'button',class:'record-text-button',onclick:()=>go('exercise')},'新增／修改 ›')),
@@ -133,7 +134,7 @@ export function weeklyReportCard(openDaily) {
     return h('div',{class:'weekly-metric-row'},h('div',{class:'weekly-metric-label'},h('strong',{},m.label),h('span',{class:'fine'},(c[key]!=null?c[m.samples]+' 天有資料・':'')+compareText(c,p,key))),
       h('span',{class:'weekly-metric-value'},formatMetric(c[key],m.digits),h('small',{},' '+m.unit)));
   };
-  return h('section',{class:'card health-report'},h('div',{class:'row between'},h('h2',{},'本週健康摘要'),h('span',{class:'record-status saved'},c.recorded+'/'+c.days+' 天')),
+  return h('section',{class:'card health-report'},h('div',{class:'row between'},h('h2',{},picture('calendar'),'本週健康摘要'),h('span',{class:'record-status saved'},c.recorded+'/'+c.days+' 天')),
     h('p',{class:'fine'},short(c.start)+' – '+short(c.end)+'（截至今天）'),
     c.recorded ? [h('div',{class:'weekly-metric-list'},one('sleep'),one('minutes'),one('mealRegular')),
       h('details',{class:'record-details'},h('summary',{},'更多健康數據與心情'),
@@ -146,7 +147,7 @@ export function weeklyReportCard(openDaily) {
       : h('div',{class:'health-empty weekly-empty'},h('p',{},'這週還沒有每日健康資料。'),h('button',{type:'button',class:'record-text-button',onclick:openDaily},'前往今日紀錄 ›')));
 }
 // 圖表保留每個日期的位置。只連接相鄰且有紀錄的兩點，0 是有效數值。
-function trendPlot(groups, key) {
+function trendPlot(groups, key, example=false) {
   const metric = METRICS[key];
   const values = groups.map(g => Number.isFinite(g[key]) ? g[key] : null);
   const last = values.reduce((index,v,i) => v === null ? index : i, -1);
@@ -163,7 +164,7 @@ function trendPlot(groups, key) {
   const max = step * ticks;
   const x = i => (i + 0.5) * 100 / values.length;
   const y = v => 100 - v / max * 100;
-  const chart = h('div',{class:'trend-graph',role:'group','aria-label':title+'折線圖'});
+  const chart = h('div',{class:'trend-graph',role:'group','aria-label':(example?'範例':'')+title+'折線圖'});
   const plot = h('div',{class:'trend-plot'});
   const readout = h('div',{class:'trend-readout',role:'status','aria-atomic':'true'});
   const axisLabels = Array.from({length:ticks+1},(_,i)=>format(step*i));
@@ -193,7 +194,7 @@ function trendPlot(groups, key) {
     const g=groups[i], val=values[i];
     controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
     readout.replaceChildren(
-      h('div',{},h('strong',{},dateLabel(g)),h('span',{class:'fine'},'實際紀錄 '+g[metric.samples]+' 天')),
+      h('div',{},h('strong',{},dateLabel(g)),h('span',{class:'fine'},(example?'範例涵蓋 ':'實際紀錄 ')+g[metric.samples]+' 天')),
       h('div',{class:'trend-number'},format(val),h('small',{},' '+metric.unit)));
   }
   plot.append(...axisLabels.map((_,i)=>h('div',{class:'trend-rule',style:{top:y(i*step)+'%'}})),lines);
@@ -205,7 +206,7 @@ function trendPlot(groups, key) {
       marks.append(h('span',{style:{left}},short(g.start)));
     }
     if (v===null) return;
-    const label=dateLabel(g)+'，'+format(v)+' '+metric.unit+'，實際紀錄 '+g[metric.samples]+' 天';
+    const label=dateLabel(g)+'，'+format(v)+' '+metric.unit+(example?'，範例涵蓋 ':'，實際紀錄 ')+g[metric.samples]+' 天';
     const button=h('button',{type:'button',class:'trend-point',style:{left,width:(100/values.length)+'%'},
       'aria-label':label,onclick:()=>select(i),onfocus:()=>select(i)},
       h('span',{class:'trend-dot',style:{top:y(v)+'%'}}));
@@ -230,13 +231,38 @@ function trendPlot(groups, key) {
   return h('div',{class:'health-chart'},readout,chart,h('p',{class:'fine'},note),table);
 }
 
+// 僅在沒有相鄰兩點時提供範例。只繪製臨時數列，絕不寫回每日資料。
+function chartContent(groups,state){
+  const key=state.metric, metric=METRICS[key];
+  if(groups.some((g,i)=>i>0 && Number.isFinite(g[key]) && Number.isFinite(groups[i-1][key])))return trendPlot(groups,key);
+  const area=h('div',{class:'trend-switch'});
+  const span=state.days===7?1:state.days===30?5:10;
+  const samples={
+    sleep:[7,8,7.5,8.5,8,7.5,9,8,8.5],
+    minutes:[10,25,15,30,15,20,30,25,35],
+    rope:[30,60,0,55,100,80,110,70,90],
+    water:[900,1350,1200,1100,1550,1300,1500,1450,1350],
+    mealRegular:[1,0,1,1,0,1,1,0,1],
+  };
+  function show(example){
+    const button=h('button',{type:'button',class:'btn ghost block mt',onclick:()=>show(!example)},example?'回到我的紀錄':'看折線圖範例');
+    if(!example){area.replaceChildren(trendPlot(groups,key),button);return;}
+    const series=groups.map(({start,end},i)=>({
+      start,end,[metric.samples]:span,[key]:samples[key][i]*(['rope','minutes','mealRegular'].includes(key)?span:1)
+    }));
+    area.replaceChildren(h('div',{class:'trend-example'},h('strong',{},'範例資料 · 不會存入紀錄'),trendPlot(series,key,true)),button);
+  }
+  show(false);
+  return area;
+}
+
 export function trendsCard(state,draw) {
   const groups=trendHealth(state.days), m=METRICS[state.metric];
   const period=state.days===7?'每日':state.days===30?'每 5 天彙整':'每 10 天彙整';
-  return h('section',{class:'card'},h('h2',{},'長期健康趨勢'),
+  return h('section',{class:'card'},h('h2',{},picture('trend'),'長期健康趨勢'),
     h('div',{class:'record-tabs trend-range-tabs','aria-label':'趨勢時間範圍'},[[7,'近一週'],[30,'近一月'],[90,'近三月']].map(([v,l])=>h('button',{type:'button',class:state.days===v?'active':'','aria-pressed':String(state.days===v),onclick:()=>{state.days=v;draw();}},l))),
     h('div',{class:'trend-select'},field('查看項目',h('select',{'aria-label':'趨勢項目',onchange:e=>{state.metric=e.target.value;draw();}},Object.entries(METRICS).map(([k,v])=>h('option',{value:k,selected:k===state.metric},v.label))))),
     h('p',{class:'fine'},period+'・'+m.label+'（'+m.unit+'）'),
-    trendPlot(groups,state.metric),
+    chartContent(groups,state),
     state.metric==='minutes'?h('p',{class:'fine'},'運動時間可能包含估算。'):'');
 }

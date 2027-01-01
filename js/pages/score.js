@@ -1,9 +1,10 @@
+import { picture } from '../pictures.js?v=20270101-10';
 // 「健康紀錄」：每週一個健康習慣目標、每週一分、固定五分兌換。
 import { h, toast, askAdmin } from '../ui.js';
 import { getProfile, getRewards, todayKey, getViewDate, getDay, listDays } from '../store.js';
 import { isMinor } from '../health.js';
 import { dailyAdvice, dailyAnalysisSummary, weekHealth, formatMetric, hasRecord } from '../daily-health.js?v=20270101-6';
-import { recordTabs, historyTabs, calendarCard, dailyCard, linkedRecordsCard, weeklyReportCard, trendsCard } from './health-records.js?v=20270101-8';
+import { recordTabs, historyTabs, calendarCard, dailyCard, linkedRecordsCard, weeklyReportCard, trendsCard } from './health-records.js?v=20270101-10';
 import { HABITS, REWARD_COST, weekKey, weekDays, weekLabel, getWeek, getWeeks, previousWeek, weekProgress, setWeeklyGoal, setHabitDay, setRewardName, redeemReward, weeklyAdvice } from '../weekly.js';
 import * as ai from '../ai/index.js';
 
@@ -44,7 +45,7 @@ function openCalendar() {
 function draw() {
   const key=weekKey(), w=getWeek(key), p=getProfile();
   const content=tab==='daily' ? [
-    dailyCard(recordState,redraw,{today:()=>selectDate(todayKey()),calendar:openCalendar}),
+    dailyCard(recordState,redraw,{today:()=>selectDate(todayKey()),calendar:openCalendar,trend:()=>{if(!canLeave())return;recordState.history='trend';tab='history';redraw();scrollTop();}}),
     linkedRecordsCard(recordState,canLeave),
   ] : tab==='history' ? [
     historyTabs(recordState.history,selectHistory),
@@ -87,7 +88,7 @@ function goalCard(w) {
       } }, h('span', {}, '一二三四五六日'[i]), h('b', {}, checked ? '✓' : '○'), h('span', {}, d.slice(5).replace('-', '/')));
   }));
   return h('div', { class: 'card' },
-    h('div',{class:'row between'},h('h2', {}, '本週健康目標'),h('span',{class:'record-status'},w.earned?'已達標':'每週最多 1 分')),
+    h('div',{class:'row between'},h('h2', {},picture('goal'),'本週健康目標'),h('span',{class:'record-status'},w.earned?'已達標':'每週最多 1 分')),
     h('p',{class:'fine week-period'},weekLabel(w.key)),
     !w.goal ? form : [
       h('div', { class: 'row between' }, h('strong', {}, HABITS[w.goal.habit].label), h('span', { class: 'bold' }, p.done + ' / ' + p.target + ' 天')),
@@ -129,7 +130,7 @@ function adviceCard(w, profile) {
     } catch { if (!signal.aborted && active) { out.textContent = local; status.textContent = 'AI 暫時無法使用，顯示本機建議。'; } }
     finally { if (controller?.signal === signal) { controller = null; if (active) redraw(); } }
   } }, '請 AI 分析週紀錄');
-  return h('div', { class: 'card' }, h('h2', {}, '教練的每週建議'), out, status, btn,
+  return h('div', { class: 'card' }, h('h2', {},picture('coach'),'教練的每週建議'), out, status, btn,
     h('p', { class: 'fine' }, !profile ? '先建立基本資料即可使用 AI 分析。' : '線上分析需本人確認，未成年另需家長確認。備註不上傳。'));
 }
 function rewardCard(profile) {
@@ -143,7 +144,7 @@ function rewardCard(profile) {
     if (setRewardName(value)) { toast('已更新獎勵'); redraw(); }
   } }, h('label', {}, '自訂想要的獎勵'), name, h('button', { class: 'btn ghost block mt', type: 'submit' }, '儲存獎勵'));
   return h('div', { class: 'card' },
-    h('div', { class: 'row between' }, h('h2', {}, '積分與獎勵'), h('span', { class: 'weekly-points' }, rw.points + ' 分')),
+    h('div', { class: 'row between' }, h('h2', {},picture('weekly'),'積分與獎勵'), h('span', { class: 'weekly-points' }, rw.points + ' 分')),
     h('p', {}, '獎勵：', h('strong', {}, rw.reward.name)),
     h('div', { class: 'reward-stars', 'aria-label': `${Math.min(rw.points, REWARD_COST)} / 5 積分` }, Array.from({ length: REWARD_COST }, (_, i) => h('span', { class: i < rw.points ? 'filled' : '' }, i < rw.points ? '★' : '☆'))),
     h('p', { class: 'small muted' }, left ? '還差 ' + left + ' 分即可兌換。' : '已達 5 分，可以兌換！', ' 每次兌換固定扣 5 分。'),

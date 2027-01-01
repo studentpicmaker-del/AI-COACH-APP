@@ -1,0 +1,60 @@
+/* 插圖留在標題和按鈕內，不擋住表單。 */
+:root { --tabbar-h:72px }
+.little-art {width:32px;height:32px;display:inline-block;vertical-align:middle;flex:none;line-height:1;pointer-events:none}
+.little-art svg,.coach-scene>svg {display:block;width:100%;height:100%}
+.topbar {gap:8px;padding-block:calc(env(safe-area-inset-top) + 4px) 4px}
+.topbar h1,.topbar .icon-btn {flex:none}
+.topbar .icon-btn[hidden] {display:none}
+.coach-scene {width:min(37vw,150px);height:62px;min-width:0;margin-left:auto;pointer-events:none}
+.tabbar a {gap:1px}
+.tabbar a .little-art {width:34px;height:34px}
+.tabbar a[data-route=coach] .little-art {width:40px;height:36px}
+.tabbar a.active::before {background:#d6f3df;border:1px solid #b2e2c7}
+h2>.little-art,.meal-nav .little-art {margin-right:7px;vertical-align:-.45em}
+h2>.little-art {height:35px;width:35px}
+.coach-shortcuts a,.meal-nav button,.history-record-tabs button {display:flex;align-items:center;justify-content:center}
+.coach-shortcuts a {gap:5px;min-height:65px}
+.coach-shortcuts .little-art {width:45px;height:45px}
+.large-art {width:98px;height:98px}
+.profile-stepper>span>.little-art,.primary-record-tabs .little-art {display:block;margin:0 auto 2px;padding:0;background:none;width:34px;height:34px}
+.primary-record-tabs {background:#e5f2e9}
+.primary-record-tabs button {padding:6px 2px}
+.history-record-tabs button {gap:4px;flex-wrap:wrap;padding:5px 1px}
+.history-record-tabs .little-art {width:26px;height:26px}
+.record-group-label {flex:1}
+.record-group-button>.little-art {width:44px;height:44px}
+.record-date-actions {flex-wrap:wrap;gap:5px 10px}
+.record-date-actions .jump-trend {display:flex;gap:5px;align-items:center;background:#e6f7ec;margin-right:auto;border-radius:13px;padding:5px 12px}
+.record-date-actions .jump-trend .little-art {width:27px;height:27px}
+.pose-picker {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pose-picker button.chip {border-radius:15px;padding:6px 1px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:.83em;line-height:1.4;background:#f6f8f4;white-space:normal}
+.pose-picker .chip.on {background:#d9f5e6;color:#125c46;border-color:#197960;box-shadow:inset 0 0 0 1px #197960}
+.pose-picker .pose {width:min(100%,65px);height:auto;aspect-ratio:1}
+.group-pill.food-stamp {border-radius:14px;position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;padding:8px 4px;flex:1 0 55px;text-align:center;white-space:normal}
+.food-stamp>span {font-size:1.85em}
+.food-stamp>b {position:absolute;right:-2px;top:-5px;background:#197960;color:white;border-radius:50%;width:19px;height:19px;line-height:19px}
+.call-preferences label {display:block;margin:10px 0 3px}
+.call-preferences select {max-width:100%;min-width:0;text-overflow:ellipsis}
+.trend-example {margin:10px 0 0;text-align:center}
+.trend-example .trend-readout {background:#fff3dc;text-align:left}
+.trend-example>strong {color:#815027;background:#fff3dc;border-radius:12px;display:block;padding:8px}
+.trend-example .trend-plot svg {stroke:#ad6530}
+.trend-example .trend-dot {border-color:#ad6530}
+.trend-example .trend-point[aria-pressed=true] .trend-dot {background:#ad6530}
+@media(max-width:440px){
+  .pose-picker {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pose-picker .pose {max-width:51px}
+  .coach-shortcuts a {flex-direction:column;gap:1px}
+  .history-record-tabs button {flex-direction:column;gap:1px}
+  .meal-nav button {flex-wrap:wrap}
+}
+@media(max-width:365px){
+  .meal-nav button {flex-direction:column;gap:2px}
+  .meal-nav .little-art {margin-right:0}
+  .record-group-button>.little-art {width:34px;height:34px}
+  .coach-scene {height:50px}
+}
+@media(min-width:840px){
+  .topbar,.view,.tabbar {padding-inline:max(24px,calc((100% - 780px) / 2))}
+}
+@media(max-height:520px){.coach-scene{height:40px}}

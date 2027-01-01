@@ -1,3 +1,4 @@
+import { picture } from '../pictures.js?v=20270101-10';
 // 首頁「AI教練」：打開就看到教練，主動問候 + 聊天
 import { h, toast, go, speak, incomingCall } from '../ui.js?v=20270101-9';
 import * as store from '../store.js';
@@ -74,7 +75,7 @@ export function render(root) {
   const faceSlot = h('span', { class: 'coach-face-slot' });
   function refreshGreet() {
     profile = store.getProfile();
-    greet = profile ? ai.coachNudge({ profile, day: store.getDay() }) : '嗨，我是小健！今天想聊聊吃了什麼，還是一起找個喜歡的活動？';
+    greet = profile ? ai.coachNudge({ profile, day: store.getDay() }) : '嗨，我是小健！想聊聊今天吃了什麼，還是一起動一動？';
     greetText.textContent = greet;
     habitNote.hidden = !profile;
     if (profile) {
@@ -299,7 +300,7 @@ export function render(root) {
           greetSpeak,
         ),
         greetText,
-      h('div',{class:'coach-shortcuts'},h('a',{href:'#score?tab=weekly'},'本週目標 ›'),h('a',{href:'#food?tab=play'},'野餐小遊戲 ›')),
+      h('div',{class:'coach-shortcuts'},h('a',{href:'#score?tab=weekly'},picture('goal'),'本週目標 ›'),h('a',{href:'#food?tab=play'},picture('picnic'),'野餐小遊戲 ›')),
         habitNote,
         h('button', { class: 'btn ghost block coach-call', type: 'button', onclick: () => incomingCall({
           ...ai.callOptions(store.getProfile(), store.getDay()),

@@ -1,3 +1,4 @@
+import { picture } from '../pictures.js?v=20270101-10';
 // 設定：提醒、字體大小、AI 連線入口、示範資料、清除資料、關於。
 import { h, toast, incomingCall, askAdmin } from '../ui.js?v=20270101-9';
 import { availableVoices, playVoice, stopVoice, sample } from '../call-voice.js?v=20270101-9';
@@ -44,7 +45,7 @@ function remindCard() {
   const times = [...(s.remindTimes || [])].sort();
   const input = h('input', { type: 'time', value: '18:00', 'aria-label': '新增提醒時間' });
   return h('div', { class: 'card' },
-    h('h2', {}, '提醒時間'),
+    h('h2', {}, picture('calendar'),'提醒時間'),
     times.length ? h('ul', { class: 'list' }, times.map((t) => h('li', { class: 'list-item' },
       h('span', { class: 'time-big' }, t),
       h('span', { class: 'grow muted small' }, label(t)),
@@ -107,7 +108,7 @@ function callCard() {
   const preview=previewButton('試聽小健',sample);
   const reply=previewButton('試聽即時回覆','我在聽。你想先聊聊哪一件事？',!engine);
   return h('div',{class:'card call-preferences'},
-    h('h2',{},'教練來電'),
+    h('h2',{},picture('settings'),'教練來電'),
     hint,voiceLabel,voice,h('label',{for:'call-tempo'},'通話語速'),tempo,
     h('div',{class:'grid2 mt'},preview,reply),
       h('button',{type:'button',class:'btn ghost block mt',onclick:async()=>{

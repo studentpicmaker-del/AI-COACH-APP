@@ -1,3 +1,4 @@
+import { picture } from '../pictures.js?v=20270101-10';
 // 「飲食」：今日熱量與均衡度、新增餐點（拍照／手動）、今日餐點、熱量換算。
 import { h, toast, dateBar } from '../ui.js';
 import { picnicGame } from '../picnic.js?v=20270101-7';
@@ -27,8 +28,8 @@ export async function render(r) {
   root=r; alive=true; editingId=null;
   const log=h('section',{class:'meal-log','aria-label':'餐點紀錄'});
   const play=h('section',{class:'meal-play','aria-label':'飲食小遊戲'});
-  const logTab=h('button',{type:'button',onclick:()=>select(false)},'餐點紀錄');
-  const gameTab=h('button',{type:'button',onclick:()=>select(true)},'野餐小遊戲');
+  const logTab=h('button',{type:'button',onclick:()=>select(false)},picture('food'),'餐點紀錄');
+  const gameTab=h('button',{type:'button',onclick:()=>select(true)},picture('picnic'),'野餐小遊戲');
   const tabs=h('nav',{class:'meal-nav','aria-label':'飲食分頁'},logTab,gameTab);
   const wrapper=h('div',{class:'meal-page'},tabs,log,play);
   root.replaceChildren(wrapper);
@@ -60,7 +61,7 @@ export function leave() { alive = false; undoBar?.remove(); undoBar = null; }
 
 export function needProfile(text = '先建立基本資料，才能計算每日建議熱量。') {
   return h('div', { class: 'card empty' },
-    h('p', {}, text),
+    picture('food','large-art'),h('p', {}, text),
     h('a', { class: 'btn block', href: '#body' }, '建立基本資料'));
 }
 function safeDemo() { try { return !!aiMod?.isDemo?.(); } catch { return false; } }
@@ -103,7 +104,7 @@ function summaryCard(p, day) {
     h('div', { class: 'row between' }, h('span', { class: 'small bold' }, '🍽️ 餐點紀錄分類'),
       h('span', { class: 'muted small' }, `${n} / ${main.length} 類`)),
     h('div', { class: 'group-row' }, main.map((g) =>
-      h('span', { class: 'group-pill' + (got.has(g.key) ? ' on' : '') }, g.emoji, ' ', g.key))),
+      h('span', { class: 'group-pill food-stamp' + (got.has(g.key) ? ' on' : '') },h('span',{'aria-hidden':'true'},g.emoji),g.key,got.has(g.key)?h('b',{'aria-label':'已記錄'},'✓'):''))),
   ];
 
   if (mode === 'child') {
@@ -155,7 +156,7 @@ function addCard() {
     } });
   fillManual(manual);
   return h('div', { class: 'card' },
-    h('div', { class: 'row between' }, h('h2', {}, '🍱 新增餐點'), safeDemo() ? h('span', { class: 'demo-badge' }, '示範模式') : ''),
+    h('div', { class: 'row between' }, h('h2', {}, picture('food'),'新增餐點'), safeDemo() ? h('span', { class: 'demo-badge' }, '示範模式') : ''),
     input,
     h('div', { class: 'grid2' },
       h('label', { for: 'food-photo', class: 'btn action-btn' }, icon('camera'), '拍照估算'),

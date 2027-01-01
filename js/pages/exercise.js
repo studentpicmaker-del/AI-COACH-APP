@@ -1,3 +1,4 @@
+import { pose, picture } from '../pictures.js?v=20270101-10';
 // 「運動」：連接感測器、選運動、看次數圓環，結束後記錄到今天。
 // 運動進行中切到別的分頁：感測器在背景繼續計數，回來時接著顯示；只有按「結束」才存檔。
 import * as ai from '../ai/index.js';
@@ -51,7 +52,7 @@ export function render(r) {
     : h('div', { class: 'card notice' }, '建立基本資料後，可以取得個人化運動參考；每週目標請到「紀錄」分頁打卡。 ', h('a', { href: '#body' }, '前往建立'));
 
   els.status = h('div', { class: 'card sensor-bar' });
-  els.chips = h('div', { class: 'chip-scroll' });
+  els.chips = h('div', { class: 'pose-picker' });
   els.where = h('div', { class: 'where' });
   els.ring = h('div', { class: 'ring-wrap' });
   els.tip = h('div', { class: 'form-tip', role: 'status', 'aria-live': 'polite', hidden: true });
@@ -65,7 +66,7 @@ export function render(r) {
     ...(profileHint ? [profileHint] : []),
     ...(past ? [h('div', { class: 'card notice' }, '你正在補記或修改過去的紀錄。感測器只能記錄今天的運動。')] : [
       els.status,
-      h('div', { class: 'card' }, h('h2', {}, '🏃 選擇運動'), els.chips, els.where),
+      h('div', { class: 'card' }, h('h2', {}, picture('exercise'),'選擇運動'), els.chips, els.where),
       h('div', { class: 'card ex-live' }, els.ring, els.tip, els.goal, els.controls),
     ]),
     manualCard(),
@@ -143,14 +144,14 @@ function gentleUser() { const p = getProfile() || {}; return ageMode(p) === 'sen
 function drawChips() {
   if (!els.chips) return;
   els.chips.replaceChildren(...EXERCISES.map((e) =>
-    h('button', { class: 'chip' + (e.id === state.exId ? ' on' : ''), disabled: state.running,
+    h('button', { 'aria-pressed':String(e.id===state.exId),class: 'chip' + (e.id === state.exId ? ' on' : ''), disabled: state.running,
       onclick: () => {
         Object.assign(state, { exId: e.id, reps: 0, quality: 0, stars: 0, celebrated: false });
         if (els.manualEx) els.manualEx.value = String(e.id);
         els.setManualKind?.('reps');
         drawChips(); drawRing(); drawGoal();
       } },
-      `${e.emoji} ${e.name}${gentleUser() && HIGH_IMPACT.has(e.id) ? ' ⚠️' : ''}`)));
+      pose(e.key),`${e.name}${gentleUser() && HIGH_IMPACT.has(e.id) ? ' ⚠️' : ''}`)));
   const ex = byId(state.exId);
   const goalIn = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: String(REP_MAX[ex.id] || 1000), value: goalOf(ex), class: 'goal-input', 'aria-label': `${ex.name}目標次數`,
     disabled: state.running,
