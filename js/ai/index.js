@@ -240,7 +240,7 @@ export async function chat(messages, { signal, call = false, includeWeekly = fal
   if (!msgs.length) msgs = [{ role: 'user', content: '你好' }];
   try {
     const text = await PROVIDERS[c.provider].call({
-      key: c.keys[c.provider], model: c.model, system: systemPrompt(includeWeekly) + (language !== 'zh-TW' ? EN_LOG_RULE : LOG_RULE) + (call ? CALL_RULE : ''), messages: msgs, maxTokens: call ? 250 : 600, signal,
+      key: c.keys[c.provider], model: c.model, system: systemPrompt(includeWeekly) + (language !== 'zh-TW' ? EN_LOG_RULE : LOG_RULE) + (call ? CALL_RULE : '') + '\nFINAL LANGUAGE RULE: Respond in the actual language of the latest user message, regardless of any initial language selection, speech locale, previous turns or Chinese profile data. The detected locale (' + language + ') is only a hint; if it conflicts with the actual message, follow the actual message. Use that language throughout the reply.', messages: msgs, maxTokens: call ? 250 : 600, signal,
     });
     last = { demo: false };
     recordUse('chat', c.model);
