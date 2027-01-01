@@ -1,6 +1,7 @@
 // 離線快取：第一次打開時把所有檔案存進手機，之後沒網路也能用。
 // 有網路時優先拿最新版（所以改程式後不用手動清快取），沒網路時用存好的版本。
-const CACHE = 'aicoach-v19-weekly-profile';
+const CACHE = 'aicoach-v20-refresh';
+const RELEASE = '20270101-3';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/pages.css', './css/ai.css', './css/food.css', './css/exercise.css',
@@ -10,18 +11,21 @@ const FILES = [
   './js/pages/coach.js', './js/pages/body.js', './js/pages/food.js', './js/pages/exercise.js',
   './js/pages/score.js', './js/pages/settings.js', './js/pages/teacher.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
+  // 精確快取新版入口與路由，保留舊路徑的離線相容性。
+  './css/pages.css?v=' + RELEASE, './js/main.js?v=' + RELEASE,
+  ...['coach', 'body', 'food', 'exercise', 'score', 'settings', 'teacher'].map(page => './js/pages/' + page + '.js?v=' + RELEASE),
 ];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) =>
     // 一個一個加，某個檔案不存在也不會讓整個安裝失敗
-    Promise.all(FILES.map((f) => c.add(f).catch(() => console.warn('沒快取到', f))))
+    Promise.all(FILES.map((f) => c.add(new Request(f, { cache: 'reload' })).catch(() => console.warn('沒快取到', f))))
   ).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) =>
-    Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+    Promise.all(keys.filter((k) => k.startsWith('aicoach-') && k !== CACHE).map((k) => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
 
@@ -30,13 +34,13 @@ self.addEventListener('fetch', (e) => {
   // 只處理自己網站的 GET；AI 公司的網址不快取
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'reload' })
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return res;
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true })
-        .then((r) => r || caches.match('./index.html')))
+        .then((r) => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });
 
