@@ -288,9 +288,12 @@ function showForm(old, startStep = 0) {
   const meals = select('habit-meals', MEALS, habits.mealRegularity);
   const share = h('input', { type: 'checkbox', id: 'habit-share' });
   share.checked = Number(v.age) >= 18 && v.shareHabitsWithAI === true;
+  const shareChoice = h('div', {},
+    h('label', { for: 'habit-share' }, share, h('span', {}, '同意在連線 AI 對話時分享新增的生活習慣（選填）')),
+    h('p', { class: 'fine' }, '不勾選也能完成設定；新增生活習慣會只在此裝置使用。可隨時變更。'));
+  const shareLocalNote = h('p', { class: 'fine', role: 'status' }, '🔒 新增的生活習慣只在這支裝置使用，不會傳給外部 AI。不需要勾選，可以直接完成或儲存設定。');
   const shareBox = h('div', { class: 'habit-share' },
-    h('label', { for: 'habit-share' }, share, h('span', {}, '同意連線 AI 對話時分享這些生活習慣（選填）')),
-    h('p', { class: 'fine' }, '未勾選時，僅使用本機提示。未滿 18 歲或年齡未知時，新增生活習慣一律保留在此裝置。'));
+    h('strong', {}, '生活習慣隱私設定'), shareChoice, shareLocalNote);
   const toTop = () => { const view = document.getElementById('view'); if (view) view.scrollTop = 0; window.scrollTo(0, 0); };
   const segment = (key, options, after, title) => h('div', { class: 'segment', role: 'group', 'aria-label': title || key },
     Object.entries(options).map(([val, text]) => {
@@ -333,8 +336,11 @@ function showForm(old, startStep = 0) {
     const m = ageMode({ age: safeAge });
     goalBox.replaceChildren(segment('goal', Object.fromEntries(Object.entries(opts).map(([k, g]) => [k, g.label])), drawPace, '健康目標'),
       m === 'child' || m === 'teen' ? h('p', { class: 'fine' }, '🌱 成長期以健康成長、體能及生活習慣為主。') : '');
-    share.disabled = !validAge || a < 18;
-    if (share.disabled) share.checked = false;
+    const canShare = validAge && a >= 18;
+    shareChoice.hidden = !canShare;
+    shareLocalNote.hidden = canShare;
+    share.disabled = !canShare;
+    if (!canShare) share.checked = false;
     drawPace();
   };
   // 初次顯示不因空白或尚未確認的年齡而預選成人目標。
