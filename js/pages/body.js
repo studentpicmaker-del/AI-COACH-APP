@@ -240,7 +240,7 @@ function weeklyMeasurementCard() {
   return h('div', { class: 'card' },
     h('h2', {}, picture('body'),'每週身體觀察'),
     h('p', { class: 'small muted' }, weekLabel(w.key)),
-    h('p', { class: 'small' }, m ? '本週已測量（' + m.date + '），不必再次量測。' : '每週選一天量測身高或體重，依自己的需要選填。'),
+    h('p', { class: 'small' }, m ? '本週已測量（' + m.date + '），不必再次量測。' : '每週選一天測量身高或體重，依自己的需要選填。'),
     m ? h('div', { class: 'weekly-compare' },
       h('p', { class: 'fine' }, prev ? '比較上次實際紀錄（' + prev.date + '）' : '這是第一筆週測量紀錄'),
       line('身高', 'heightCm', '公分'), line('體重', 'weightKg', '公斤')) : '',
