@@ -1,5 +1,6 @@
 // 「飲食」：今日熱量與均衡度、新增餐點（拍照／手動）、今日餐點、熱量換算。
 import { h, toast, dateBar } from '../ui.js';
+import { picnicGame } from '../picnic.js?v=20270101-7';
 import { icon } from '../icons.js';
 import { getProfile, getDay, updateDay, listDays, getViewDate, isViewingToday } from '../store.js';
 import { dailyTarget, sumMealKcal, ageMode, proteinTarget, effectiveGoal } from '../health.js';
@@ -23,14 +24,37 @@ async function loadAI() {
 }
 
 export async function render(r) {
-  root = r; alive = true; editingId = null;
-  const p = getProfile();
-  if (!p || !dailyTarget(p)) { root.replaceChildren(needProfile(p ? '基本資料還缺年齡或身高，補齊後才能計算每日建議熱量。' : undefined)); return; }
+  root=r; alive=true; editingId=null;
+  const log=h('section',{class:'meal-log','aria-label':'餐點紀錄'});
+  const play=h('section',{class:'meal-play','aria-label':'飲食小遊戲'});
+  const logTab=h('button',{type:'button',onclick:()=>select(false)},'餐點紀錄');
+  const gameTab=h('button',{type:'button',onclick:()=>select(true)},'野餐小遊戲');
+  const tabs=h('nav',{class:'meal-nav','aria-label':'飲食分頁'},logTab,gameTab);
+  const wrapper=h('div',{class:'meal-page'},tabs,log,play);
+  root.replaceChildren(wrapper);
+  // 切換分頁只隱藏內容，以保留餐點草稿、照片辨識結果與遊戲進度。
+  function select(game) {
+    log.hidden=game; play.hidden=!game;
+    logTab.setAttribute('aria-pressed',String(!game));
+    gameTab.setAttribute('aria-pressed',String(game));
+    if(game&&!play.firstChild) play.append(picnicGame());
+    root.scrollTop=0;
+  }
+  select(location.hash.includes('tab=play'));
+  const profile=getProfile();
+  if(!profile||!dailyTarget(profile)){
+    log.append(needProfile(profile?'基本資料還缺年齡或身高，補齊後才能計算每日建議熱量。':undefined));
+    return;
+  }
   await loadAI();
-  if (!alive) return;
-  summaryEl = h('div'); recentEl = h('div'); mealEl = h('div'); swapEl = h('div');
-  root.replaceChildren(dateBar(() => render(root)), summaryEl, addCard(), mealEl, swapEl);
-  refresh();
+  if(!alive||!wrapper.isConnected)return;
+  function drawLog() {
+    editingId=null;
+    summaryEl=h('div');recentEl=h('div');mealEl=h('div');swapEl=h('div');
+    log.replaceChildren(dateBar(drawLog),summaryEl,addCard(),mealEl,swapEl);
+    refresh();
+  }
+  drawLog();
 }
 export function leave() { alive = false; undoBar?.remove(); undoBar = null; }
 
@@ -76,7 +100,7 @@ function summaryCard(p, day) {
     h('div', { class: 'progress thin' }, h('div', { class: 'progress-bar', style: { width: ppct + '%' } })));
 
   const plate = [
-    h('div', { class: 'row between' }, h('span', { class: 'small bold' }, '🍽️ 我的餐盤'),
+    h('div', { class: 'row between' }, h('span', { class: 'small bold' }, '🍽️ 餐點紀錄分類'),
       h('span', { class: 'muted small' }, `${n} / ${main.length} 類`)),
     h('div', { class: 'group-row' }, main.map((g) =>
       h('span', { class: 'group-pill' + (got.has(g.key) ? ' on' : '') }, g.emoji, ' ', g.key))),
@@ -84,7 +108,7 @@ function summaryCard(p, day) {
 
   if (mode === 'child') {
     const msg = !day.meals.length ? '今天還沒有記錄，吃完記一下吧。'
-      : missing.length ? `今天吃到 ${n} 類，還差${missing.map((g) => g.key).join('、')}。` : '🎉 五大類都吃到了，很棒！';
+      : missing.length ? `今天已記錄 ${n} 類，尚未記錄${missing.map((g) => g.key).join('、')}。` : '🎉 五種紀錄分類都有了！';
     return h('div', { class: 'card' }, ...plate, h('p', { class: 'plate-msg' }, msg), h('div', { class: 'divider' }), protein);
   }
 
@@ -101,7 +125,7 @@ function summaryCard(p, day) {
     protein,
     h('div', { class: 'divider' }),
     ...plate,
-    day.meals.length ? h('p', { class: 'muted small' }, missing.length ? `今天還缺少：${missing.map((g) => g.key).join('、')}` : '🎉 五大類都吃到了！') : '',
+    day.meals.length ? h('p', { class: 'muted small' }, missing.length ? `尚未記錄：${missing.map((g) => g.key).join('、')}` : '🎉 五種紀錄分類都有了！') : '',
   );
 }
 

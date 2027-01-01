@@ -1,6 +1,6 @@
 import { getViewDate, isViewingToday, setViewDate } from './store.js';
 import { icon } from './icons.js';
-import { mascot } from './mascot.js';
+import { mascot } from './mascot.js?v=20270101-7';
 import { verifyAdmin } from './store.js';
 export { verifyAdmin };
 // 共用小工具

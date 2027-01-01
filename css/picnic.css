@@ -1,0 +1,86 @@
+/* 奶油白、薄荷綠和一點杏桃色。保留清楚的文字對比與使用者的字級設定。 */
+:root {
+  --bg:#f5faf5; --text:#293f39; --muted:#576f68; --line:#deeae3;
+  --surface:#f0f5f0; --accent:#197960; --accent-strong:#14694f;
+  --accent-soft:#def4e9; --radius:21px; --radius-sm:15px;
+  --shadow:0 3px 12px #234d3710,0 1px 2px #25473908;
+  --font-family:"Nunito","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+body {font-family:var(--font-family)}
+.topbar {background:transparent}
+.topbar h1 {color:#245948;letter-spacing:.035em;font-size:calc(24px * var(--k))}
+.topbar .icon-btn {background:white;box-shadow:var(--shadow);width:40px;height:40px}
+.tabbar {z-index:10;border-radius:22px 22px 0 0;box-shadow:0 -4px 18px #214e3d08}
+.tabbar a {color:#5f736e;position:relative;isolation:isolate;gap:3px}
+.tabbar a.active {color:var(--accent-strong)}
+.tabbar a.active::before {content:"";position:absolute;inset:5px 7%;border-radius:18px;background:#e2f5e8;z-index:-1}
+.btn, .chip {transition:background-color .16s ease}
+.btn:active {background-color:var(--accent-strong)}
+.btn.ghost:active {background:var(--accent-soft)}
+.coach-page .coach-hero {background:linear-gradient(147deg,#e1f7ea,#fff9ed 84%);border:1px solid #d8ecdf;padding:15px 17px}
+.coach-hero-top {gap:12px}
+.coach-face.mascot-wrap {width:94px;height:88px;background:none;padding:0}
+.msg-avatar.mascot-wrap {width:44px;height:42px;padding:0;background:none}
+.call-avatar.mascot-wrap {background:#fff4da}
+.coach-name strong {display:block;color:#214f40;line-height:1.4;font-size:1.13em}
+.coach-name .demo-badge {background:#ffefcc;color:#86541e;margin:3px 0;font-size:.73em}
+.coach-name .coach-ai-note {font-size:.74em}
+.coach-hero-top .coach-speak {background:#ffffffc9;color:#257560;width:42px;height:42px}
+.coach-greet-text {margin:11px 0 14px;background:#ffffffdb;padding:12px 15px;border-radius:4px 18px 18px 18px;font-size:1em}
+.coach-shortcuts {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.coach-shortcuts a {color:#155c4a;background:#cfefdf;border-radius:14px;text-align:center;font-size:.87em;text-decoration:none;font-weight:700;display:grid;place-items:center;min-height:46px;padding:6px}
+.coach-shortcuts a+a {color:#81492f;background:#ffe4cb}
+.coach-habits {padding:0;background:transparent;margin:8px 0 0}
+.coach-habits summary {color:#3c6658;font-size:.89em;font-weight:600;cursor:pointer;padding:9px 2px}
+.coach-habits .btn {background:#fff}
+.coach-hero .coach-call.btn {background:transparent;color:var(--accent-strong);font-size:.9em;min-height:42px;margin:7px 0 0}
+.from-me .bubble {background:#236f5c}
+.coach-page .quick-row .chip {background:#fff;border-color:#d5e7db}
+.chat-composer {padding-block:6px}
+.meal-nav {display:grid;grid-template-columns:1fr 1fr;gap:5px;border-radius:18px;padding:5px;background:#e0eee5;margin-bottom:14px}
+.meal-nav button {border:0;color:#47645a;background:transparent;border-radius:14px;font:inherit;font-size:.93em;font-weight:700;cursor:pointer;padding:8px 5px;min-height:44px}
+.meal-nav button[aria-pressed=true] {background:white;color:var(--accent-strong);box-shadow:0 2px 5px #16463216}
+.meal-log[hidden],.meal-play[hidden],.picnic-next[hidden] {display:none!important}
+.picnic.card {padding:0;overflow:hidden;border:1px solid #e1ece1}
+.picnic-header {display:flex;gap:14px;align-items:center;padding:17px 20px 14px;background:linear-gradient(150deg,#e0f6e7,#fdf8df);position:relative}
+.picnic-header::after {content:"";height:8px;position:absolute;bottom:0;left:0;right:0;background:repeating-linear-gradient(90deg,#fff7e6 0 12px,#ffdfbd 12px 24px)}
+.picnic-bear {width:83px;height:78px}
+.picnic-header h2 {font-size:1.21em;color:#265240;line-height:1.4;margin:0}
+.picnic-header p {margin:4px 0 0;font-size:.85em;color:#4b685d}
+.picnic-stage {text-align:center;padding:18px 22px 6px}
+.picnic-tray {display:flex;justify-content:center;gap:8px;margin:0 auto 16px}
+.picnic-tray span {display:grid;place-items:center;border:1px dashed #cfdfd3;border-radius:50%;color:#9bad9e;width:32px;height:32px;font-size:17px}
+.picnic-tray .current {background:#fff2d5;border-color:#deb270;color:#835421;font-weight:700}
+.picnic-tray .packed {background:#e7f8ed;border:1px solid #ddf0e5}
+.picnic-plate {position:relative;display:grid;place-items:center;margin:4px auto 11px;border:6px solid #fff;background:#fff5dd;width:108px;height:108px;box-shadow:0 0 0 2px #f5dcad,0 5px 0 1px #efe1c3,0 10px 14px #8555110f;border-radius:50%;font-size:60px;line-height:1}
+.picnic-count {font-size:.78em;color:var(--muted);margin:15px 0 4px}
+.picnic-stage h3 {font-size:1.18em;line-height:1.45;margin:0 0 14px;scroll-margin:18px}
+.picnic-stage h3:focus {outline:none}
+.picnic-choices {display:grid;gap:9px}
+.picnic-choice {border:1.5px solid #d6e5dc;box-shadow:0 2px 0 #e6eee8;font:inherit;font-weight:600;color:#345148;background:#fcfefc;border-radius:15px;min-height:49px;padding:8px 12px;cursor:pointer}
+.picnic-choice:disabled {opacity:1;cursor:default;color:#60746b;box-shadow:none}
+.picnic-choice.right {border-color:#51af86;color:#145942;background:#e1f6e8}
+.picnic-choice.picked {border-color:#efbc85;background:#fff2e0;color:#854b28}
+.picnic-feedback:not(:empty) {text-align:left;background:#fff7e9;margin:15px 0 12px;border-radius:16px;padding:12px 15px;font-size:.92em;color:#62442d}
+.picnic-feedback p,.picnic-recap p {margin:4px 0 0}
+.picnic-next {scroll-margin-bottom:calc(var(--tabbar-h) + 18px + env(safe-area-inset-bottom))}
+.picnic-source {display:block;text-align:center;margin:12px 12px 18px;color:#536d65;font-size:.74em;text-underline-offset:3px}
+.picnic-recap {margin:14px 0 18px;text-align:left}
+.picnic-recap details {border-bottom:1px solid var(--line);padding:9px 0}
+.picnic-recap summary {cursor:pointer;font-weight:600;font-size:.9em}
+.picnic-recap summary span+span {color:var(--accent-strong);float:right;font-weight:500;font-size:.9em}
+.picnic-recap p,.picnic-result {font-size:.88em;color:var(--muted)}
+.picnic button:focus-visible,.meal-nav button:focus-visible,.coach-shortcuts a:focus-visible {outline:3px solid #8a5517;outline-offset:2px}
+@media (hover:hover) {
+  .picnic-choice:not(:disabled):hover,.meal-nav button:not([aria-pressed=true]):hover {background:#eff9f0;border-color:#6eb996}
+}
+@media (max-width:370px) {
+  .picnic-stage {padding:14px 12px 6px}
+  .picnic-header {padding:14px 12px;gap:8px}
+  .picnic-bear,.coach-face.mascot-wrap {width:66px;height:62px}
+  .picnic-tray {gap:5px}
+  .coach-page .coach-hero {padding:12px}
+  .coach-hero-top {gap:8px}
+  .coach-name strong {font-size:1em}
+}
+@media (prefers-reduced-motion:reduce) {.btn,.chip {transition:none}}

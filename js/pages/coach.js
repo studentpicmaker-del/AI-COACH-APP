@@ -4,7 +4,7 @@ import * as store from '../store.js';
 import * as ai from '../ai/index.js';
 import { habitTip, habitRows } from '../profile-habits.js';
 import { icon } from '../icons.js';
-import { mascot, moodOf } from '../mascot.js';
+import { mascot, moodOf } from '../mascot.js?v=20270101-7';
 import { scoreDay, ageMode } from '../health.js';
 import { parseLog, applyLog, undoLog, goalChange, ASK_LOG, dateOf } from '../quicklog.js';
 
@@ -68,18 +68,18 @@ function todayMood(profile) {
 export function render(root) {
   let profile = store.getProfile();
   const greetText = h('p', { class: 'coach-greet-text' });
-  const habitNote = h('div', { class: 'coach-habits', hidden: true });
+  const habitNote = h('details', { class: 'coach-habits', hidden: true });
   let greet = '';
   const greetSpeak = h('span', {});
   const faceSlot = h('span', { class: 'coach-face-slot' });
   function refreshGreet() {
     profile = store.getProfile();
-    greet = ai.coachNudge({ profile, day: store.getDay() });
+    greet = profile ? ai.coachNudge({ profile, day: store.getDay() }) : '嗨，我是小健！今天想聊聊吃了什麼，還是一起找個喜歡的活動？';
     greetText.textContent = greet;
     habitNote.hidden = !profile;
     if (profile) {
       const tip = habitTip(profile);
-      habitNote.replaceChildren(h('strong', {}, '🌱 依你的生活習慣'),
+      habitNote.replaceChildren(h('summary', {}, '生活習慣小提醒'),
         h('p', { class: 'small' }, tip || '補充你的作息與運動偏好，教練就能提供更貼近生活的提示。'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => go('body') }, habitRows(profile).length ? '查看／更新生活習慣' : '補充生活習慣'));
     }
@@ -205,7 +205,7 @@ export function render(root) {
 
     drawChat();
     const typing = h('div', { class: 'msg from-coach typing' },
-      mascot('ok', 'msg-avatar'),
+      mascot('think', 'msg-avatar'),
       h('div', { class: 'bubble' }, h('span', { class: 'dots', 'aria-label': '正在回覆' }, '・・・')));
     list.append(typing);
     { const v = root.closest('.view') || root; v.scrollTop = v.scrollHeight; }
@@ -294,12 +294,12 @@ export function render(root) {
       h('section', { class: 'coach-hero card' },
         h('div', { class: 'coach-hero-top' },
           faceSlot,
-          h('div', { class: 'coach-name' }, h('strong', {}, '教練小健'), ' ', badge,
-            h('div', { class: 'coach-ai-note' }, 'AI 健康教練（非真人）')),
+          h('div', { class: 'coach-name' }, h('strong', {}, '小熊教練小健'), ' ', badge,
+            h('div', { class: 'coach-ai-note' }, 'AI 健康教練・非真人')),
           greetSpeak,
         ),
         greetText,
-      h('a', { class: 'btn ghost block', href: '#score?tab=weekly' }, '🌱 查看本週目標與建議'),
+      h('div',{class:'coach-shortcuts'},h('a',{href:'#score?tab=weekly'},'本週目標 ›'),h('a',{href:'#food?tab=play'},'野餐小遊戲 ›')),
         habitNote,
         h('button', { class: 'btn ghost block coach-call', type: 'button', onclick: () => incomingCall({
           ...ai.callOptions(store.getProfile(), store.getDay()),
@@ -316,7 +316,7 @@ export function render(root) {
   drawChat(false);
   // 打開時直接停在最新訊息（等版面排好再捲到底）
   const toBottom = () => { const v = root.closest('.view') || root; v.scrollTop = v.scrollHeight; };
-  requestAnimationFrame(() => { toBottom(); setTimeout(toBottom, 150); });
+  if (store.getChat().length) requestAnimationFrame(() => { if (list.isConnected) toBottom(); });
 
   unsub = store.subscribe((k) => { if (k === 'teacher.ai') refreshBadge(); });
 }
