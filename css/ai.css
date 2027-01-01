@@ -130,3 +130,10 @@
   background: var(--accent-soft); color: var(--accent-strong);
 }
 .chat-call:active { background: var(--accent); color: #fff; }
+
+
+/* Input language is independent of the interface language. */
+.speech-language { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:calc(13px * var(--k)); }
+.speech-language select { width:auto; min-width:106px; padding:5px 12px; border-radius:16px; font-size:inherit; }
+.call-overlay .speech-language { justify-content:center; color:inherit; margin:6px 0; }
+.call-overlay .speech-language select { color:#243543; background:#fff; }

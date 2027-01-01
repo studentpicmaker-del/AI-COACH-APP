@@ -8,7 +8,7 @@ document.querySelectorAll('.tabbar a').forEach(link=>{
 });
 // App 啟動與換頁
 const ROUTES = {
-  coach:    { title: '我的健康教練',   load: () => import('./pages/coach.js?v=20270101-10') },
+  coach:    { title: '我的健康教練',   load: () => import('./pages/coach.js?v=20270101-12') },
   body:     { title: '身體',      load: () => import('./pages/body.js?v=20270101-10') },
   food:     { title: '飲食',      load: () => import('./pages/food.js?v=20270101-10') },
   exercise: { title: '運動',      load: () => import('./pages/exercise.js?v=20270101-10') },
@@ -58,6 +58,7 @@ navigate();
 // 離線快取（PWA）。本機開發時 (localhost) 也啟用，方便測試離線。
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=20270101-10', { updateViaCache: 'none' }).catch((e) => console.warn('SW 註冊失敗', e));
+    navigator.serviceWorker.register('./sw.js?v=20270101-12', { updateViaCache: 'none' }).catch((e) => console.warn('SW 註冊失敗', e));
   });
 }
+

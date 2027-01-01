@@ -1,9 +1,12 @@
 // 離線快取：第一次打開時把所有檔案存進手機，之後沒網路也能用。
 // 有網路時優先拿最新版（所以改程式後不用手動清快取），沒網路時用存好的版本。
-const CACHE = 'aicoach-v27-picture-guide';
+const CACHE = 'aicoach-v28-language';
 const RELEASE = '20270101-10';
+const LANGUAGE = '20270101-12';
 const VOICE = '20270101-9';
 const FILES = [
+  './js/language.js', './js/ai/english-demo.js',
+  ...['js/main.js','js/pages/coach.js','js/ui.js','js/ai/index.js','js/call-voice.js','css/ai.css'].map(path=>'./'+path+'?v='+LANGUAGE),
   './js/call-lines.js?v=' + VOICE, './js/pictures.js?v=' + RELEASE, './css/pictures.css?v=' + RELEASE,
   ...['hello','walk','rest','active','move','bye'].map(name=>'./audio/'+name+'.mp3'),
   './', './index.html', './manifest.webmanifest',
@@ -48,4 +51,5 @@ self.addEventListener('fetch', (e) => {
         .then((r) => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });
+
 

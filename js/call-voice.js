@@ -1,3 +1,4 @@
+import { detectLanguage, getSpeechLanguage } from './language.js';
 // 通話和設定頁試聽共用播放流程。偏好只存到本機設定。
 import { getSettings } from './store.js';
 
@@ -6,10 +7,11 @@ import { lines } from './call-lines.js?v=20270101-9';
 export const sample = lines.hello;
 const recordings = new Map(Object.entries(lines).map(([name, text])=>[text, name]));
 
-export function availableVoices() {
+export function availableVoices(language = 'zh-TW') {
   try {
     const voices = window.speechSynthesis.getVoices();
     // 只列出裝置標示為本機的國語語音。不要為了換聲音而另傳通話內容。
+    if (language !== 'zh-TW') return voices.filter(v=>v.localService && v.lang.toLowerCase().split(/[-_]/)[0] === language.toLowerCase().split('-')[0]);
     return voices.filter(v=>v.localService && /^(zh|cmn)([-_]|$)/i.test(v.lang)
       && !/[-_](HK|MO|yue)([-_]|$)/i.test(v.lang));
   } catch { return []; }
@@ -22,8 +24,8 @@ export function preferredVoice(voices, saved) {
 }
 export function spokenParts(text) {
   return String(text || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,'')
-    .replace(/[*#`]+/g,'').replace(/[!！]+/g,'。')
-    .split(/(?<=[。！？?])|[\r\n]+/u).map(s=>s.trim()).filter(s=>s && !/^[。！？?]+$/.test(s));
+    .replace(/[*#`]+/g,'')
+    .split(/(?<=[。！？?!])|(?<=\.)\s+|[\r\n]+/u).map(s=>s.trim()).filter(s=>s && !/^[。！？?]+$/.test(s));
 }
 let active=null;
 export function stopVoice() {
@@ -37,7 +39,8 @@ export function playVoice(text) {
   const parts=spokenParts(text);
   if(!parts.length)return Promise.resolve(false);
   const settings=getSettings();
-  const voice=preferredVoice(availableVoices(),settings.callVoice);
+  const language = detectLanguage(text, getSpeechLanguage());
+  const voice=preferredVoice(availableVoices(language),language === 'zh-TW' ? settings.callVoice : undefined);
   const rate=Object.hasOwn(speeds,settings.callTempo)?speeds[settings.callTempo]:speeds.gentle;
   return new Promise(resolve=>{
     let timer, index=0, utterance, clip;
@@ -65,7 +68,7 @@ export function playVoice(text) {
       try{
         const u=new SpeechSynthesisUtterance(parts[index++]);
         utterance=u;
-        u.lang=voice?.lang || 'zh-TW';
+        u.lang=voice?.lang || language;
         if(voice)u.voice=voice;
         u.rate=rate;u.pitch=1.03;u.volume=0.92;
         u.onend=()=>{
@@ -100,3 +103,4 @@ export function playVoice(text) {
     }catch{useDevice();}
   });
 }
+

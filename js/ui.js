@@ -1,5 +1,6 @@
+import { detectLanguage, getSpeechLanguage, setSpeechLanguage, SPEECH_LANGUAGES } from './language.js';
 import { lines } from './call-lines.js?v=20270101-9';
-import { playVoice, stopVoice, availableVoices } from './call-voice.js?v=20270101-9';
+import { playVoice, stopVoice, availableVoices } from './call-voice.js?v=20270101-12';
 import { getViewDate, isViewingToday, setViewDate } from './store.js';
 import { icon } from './icons.js';
 import { mascot } from './mascot.js?v=20270101-7';
@@ -63,6 +64,14 @@ export function askAdmin(reason = '這個動作需要家長或老師確認。') 
 }
 
 // 模擬來電：網頁 App 不能真的打電話，所以做一個「教練來電」畫面。接聽後進入「通話中」，掛斷才呼叫 onAccept。
+// Browser speech recognition uses one input language at a time.
+export function speechLanguagePicker(onChange) {
+  const select = h('select', { 'aria-label': '語音輸入語言 / Voice language', onchange: () => { setSpeechLanguage(select.value); onChange?.(select.value); } },
+    Object.entries(SPEECH_LANGUAGES).map(([value, label]) => h('option', { value }, label)));
+  select.value = getSpeechLanguage();
+  return h('label', { class: 'speech-language' }, h('span', {}, '語音 / Voice'), select);
+}
+
 export function incomingCall({ title = '教練小健', message = '嗨，我是小健。今天過得怎麼樣？', onAccept, live = false, opener, converse } = {}) {
   let timer = null, recog = null, ended = false, pause = null, turn = 0;
   stopVoice();
@@ -97,7 +106,12 @@ export function incomingCall({ title = '教練小健', message = '嗨，我是�
     const talkBtn = h('button', { class: 'call-talk', type: 'button', onclick: () => listen() }, icon('mic'), h('span', {}, '按一下說話'));
     const typeIn = h('input', { type: 'text', class: 'call-type', placeholder: '也可以打字回覆', enterkeyhint: 'send', maxlength: '200' });
     const typeForm = h('form', { class: 'call-type-row', onsubmit: (e) => { e.preventDefault(); const t = typeIn.value.trim(); typeIn.value = ''; if (t) userSaid(t); } }, typeIn);
-    if (live) parts.push(SR ? talkBtn : '', typeForm);
+    const speechPicker = speechLanguagePicker(() => {
+      clearTimeout(pause);
+      if (recog) { const old = recog; recog = null; old.onresult = old.onend = old.onerror = null; try { old.abort(); } catch {} talkBtn.classList.remove('listening'); }
+      status.textContent = '按一下說話 / Tap to speak';
+    });
+    if (live) parts.push(SR ? speechPicker : '', SR ? talkBtn : '', typeForm);
     parts.push(h('button', { class: 'call-end', type: 'button', onclick: endCall }, icon('phone'), h('span', {}, '結束通話')));
     overlay.replaceChildren(...parts);
 
@@ -120,8 +134,8 @@ export function incomingCall({ title = '教練小健', message = '嗨，我是�
       transcript.push({ role: 'user', content: text });
       msgEl.textContent = '你：' + text;
       status.textContent = '小健正在想…';
-      if (/^(好[的啊啦]?[,， ]*)?(掛了|再見|拜拜|掰掰|先這樣|bye)[啦囉喔了～~。！!，, ]*$/i.test(text.trim())) {
-        await coachSays(lines.bye,id,true);return;
+      if (/^(好[的啊啦]?[,， ]*)?(掛了|再見|拜拜|掰掰|先這樣|bye|goodbye|see you)[啦囉喔了～~。！!，, ]*$/i.test(text.trim())) {
+        await coachSays(detectLanguage(text, getSpeechLanguage()) === 'en-US' ? 'Take care, and talk to you soon.' : lines.bye,id,true);return;
       }
       try { await coachSays(await converse(transcript),id); }
       catch { if(!ended&&id===turn)status.textContent='剛才連線中斷了，方便時再試就好。'; }
@@ -130,7 +144,7 @@ export function incomingCall({ title = '教練小健', message = '嗨，我是�
       if (!SR || ended || recog) return;
       clearTimeout(pause);turn++;stopVoice();
       try {
-        recog = new SR(); recog.lang = 'zh-TW'; recog.interimResults = false;
+        recog = new SR(); recog.lang = getSpeechLanguage(); recog.interimResults = false;
         status.textContent = '🎙️ 我在聽，慢慢說。';
         talkBtn.classList.add('listening');
         let got = '';
@@ -175,8 +189,9 @@ export function speak(text) {
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ''));
-    u.lang = 'zh-TW';
+    u.lang = detectLanguage(text, getSpeechLanguage());
     u.rate = 1;
     speechSynthesis.speak(u);
   } catch {}
 }
+

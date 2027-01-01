@@ -1,8 +1,9 @@
 import { picture } from '../pictures.js?v=20270101-10';
 // 首頁「AI教練」：打開就看到教練，主動問候 + 聊天
-import { h, toast, go, speak, incomingCall } from '../ui.js?v=20270101-9';
+import { h, toast, go, speak, incomingCall, speechLanguagePicker } from '../ui.js?v=20270101-12';
+import { languageForMessages, getSpeechLanguage, detectLanguage } from '../language.js';
 import * as store from '../store.js';
-import * as ai from '../ai/index.js?v=20270101-9';
+import * as ai from '../ai/index.js?v=20270101-12';
 import { habitTip, habitRows } from '../profile-habits.js';
 import { icon } from '../icons.js';
 import { mascot, moodOf } from '../mascot.js?v=20270101-7';
@@ -108,7 +109,7 @@ export function render(root) {
     undoLog(m.undo);
     const chat = store.getChat();
     const t = chat.find((x) => x.time === m.time && x.content === m.content);
-    if (t) { t.undone = true; t.content += '\n（↩︎ 已復原，這次的紀錄刪除了）'; }
+    if (t) { t.undone = true; t.content += detectLanguage(m.content) === 'en-US' ? '\n(↩︎ Undone: this record was removed.)' : '\n（↩︎ 已復原，這次的紀錄刪除了）'; }
     store.setChat(chat);
     toast('已復原剛剛的紀錄');
     refreshGreet();
@@ -141,11 +142,15 @@ export function render(root) {
     input.value = '';
     micSay('');
     let chat = addMsg('user', text);
+    const language = languageForMessages(chat, getSpeechLanguage());
+    const english = language === 'en-US';
+    const other = language !== 'zh-TW' && !english;
+    if (!store.getSettings().speechLanguage) speechPicker.querySelector('select').value = getSpeechLanguage();
 
     // 危機（示範模式）：固定回覆；有 API key 時交給 AI 回答，再附上求助專線
     const crisis = ai.isCrisis(text);
     if (crisis && ai.isDemo()) {
-      addMsg('assistant', ai.crisisReply(store.getProfile()));
+      addMsg('assistant', ai.crisisReply(store.getProfile(), language));
       drawChat();
       return;
     }
@@ -201,7 +206,7 @@ export function render(root) {
         pre.push(`🔥 ${w.name} ${w.minutes} 分鐘，${est.demo ? '估計' : 'AI 估算'}約消耗 ${Math.round(est.kcal)} 大卡（${est.note}）。`);
       }
     }
-    const localReply = pre.join('\n');
+    const localReply = other ? '' : english ? [errors.length ? 'Some values were invalid and were not saved.' : '', Object.keys(found).length ? 'Your profile has been updated.' : '', log.logged ? 'Your activity or meal has been recorded.' : '', parsed.goal && store.getProfile() ? 'Your goal has been updated.' : ''].filter(Boolean).join('\n') : pre.join('\n');
     profile = store.getProfile();
 
     drawChat();
@@ -215,18 +220,21 @@ export function render(root) {
     controller = new AbortController();
     let reply = '';
     try {
-      const local = ai.localAnswer(text, profile, store.getDay());
-      if (ai.isDemo()) {
+      const local = ai.localAnswer(text, profile, store.getDay(), language);
+      if (english || other) {
+        const r = await ai.chat(chat.map((m) => ({ role: m.role, content: m.content })), { signal: controller.signal });
+        reply = [crisis ? '' : localReply, r].filter(Boolean).join('\n');
+      } else if (ai.isDemo()) {
         if (local) reply = [localReply, local].filter(Boolean).join('\n');
         else if (log.logged) reply = localReply + (parsed.date ? '' : '\n' + ai.logTip(log.topics, profile, store.getDay()));
         else if (localReply) reply = localReply + (Object.keys(found).length ? ' 我會依照這些資料給你建議。' : '');
-        else reply = ai.demoReply(text);
+        else reply = ai.demoReply(text, language);
       } else {
         const r = await ai.chat(chat.map((m) => ({ role: m.role, content: m.content })), { signal: controller.signal });
         reply = [crisis ? '' : localReply, r, crisis ? ai.HOTLINE : ''].filter(Boolean).join('\n');
       }
     } catch {
-      reply = [localReply, ai.demoReply(text)].filter(Boolean).join('\n');
+      reply = [localReply, ai.demoReply(text, language)].filter(Boolean).join('\n');
     } finally {
       controller = null;
       sendBtn.disabled = false;
@@ -238,13 +246,20 @@ export function render(root) {
     drawChat();
   }
 
+  const speechPicker = speechLanguagePicker(() => {
+    if (recog) {
+      const old = recog; recog = null; old.onresult = old.onend = old.onerror = null;
+      clearTimeout(micTimer); try { old.abort(); } catch {}
+      micBtn.classList.remove('listening'); micBtn.setAttribute('aria-label', '語音輸入'); micSay('');
+    }
+  });
   function stopMic() { clearTimeout(micTimer); try { recog?.stop(); } catch {} }
   function toggleMic() {
     if (!SR) { micSay('這支手機不能用語音，請改用鍵盤上的麥克風', 5000); input.focus(); return; }
     if (recog) { stopMic(); return; }
     try {
       recog = new SR();
-      recog.lang = 'zh-TW';
+      recog.lang = getSpeechLanguage();
       recog.interimResults = true;
       recog.maxAlternatives = 1;
       micBtn.classList.add('listening');
@@ -310,6 +325,7 @@ export function render(root) {
       list,
       h('p', { class: 'fine center' }, 'AI 建議僅供參考，不能取代醫療診斷。身體不適請就醫。'),
       h('div', { class: 'quick-row' }, quick.map((q) => h('button', { class: 'chip', type: 'button', onclick: () => send(q.replace(/^\S+\s/, '')) }, q))),
+      SR ? speechPicker : '',
       micStatus,
       form,
     ),
@@ -330,4 +346,5 @@ export function leave() {
   try { speechSynthesis.cancel(); } catch {}
   unsub?.(); unsub = null;
 }
+
 

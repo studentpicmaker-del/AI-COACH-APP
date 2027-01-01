@@ -2,6 +2,8 @@ import { lines } from '../call-lines.js?v=20270101-9';
 // AI 轉接層：頁面只要 import 這個檔，不用管是哪一家 AI 公司
 // key 只存在這支手機的瀏覽器（store 'teacher.ai'），絕對不寫進程式碼、不印到 console。
 import * as store from '../store.js';
+import { detectLanguage, languageForMessages, getSpeechLanguage, offlineLanguageReply, languageGreeting } from '../language.js';
+import { EN_CRISIS, EN_DIET_RISK, englishCrisisReply, englishLocalAnswer, englishDemoReply } from './english-demo.js';
 import { getWeek, weeklyAdvice, weeklySummary } from '../weekly.js';
 import { shareHabitRows, habitTip } from '../profile-habits.js';
 import * as claude from './claude.js';
@@ -102,7 +104,22 @@ const REASON = {
   abort: '已取消',
   limit: '今天的 AI 使用次數已達上限',
 };
-export function reasonText(kind) { return REASON[kind] || '發生錯誤'; }
+const REASON_EN = {
+  nokey: 'No API key configured', offline: 'You are offline', network: 'Could not connect to the AI service',
+  auth: 'Invalid or expired API key', quota: 'Service quota exceeded', server: 'AI service unavailable',
+  bad: 'Invalid request or model', refusal: 'AI could not answer', empty: 'AI returned no reply',
+  abort: 'Cancelled', limit: 'Daily AI limit reached', language: 'The AI did not respond in English',
+};
+export function reasonText(kind, language = 'zh-TW') {
+  return language === 'en-US' ? REASON_EN[kind] || 'An error occurred' : REASON[kind] || '發生錯誤';
+}
+
+function friendlyKind(error, signal) {
+  if (signal?.aborted || error?.name === 'AbortError') return 'abort';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  if (Object.hasOwn(REASON, error?.kind)) return error.kind;
+  return 'network';
+}
 
 function demoReasonKind() {
   const c = getConfig();
@@ -173,7 +190,8 @@ function systemPrompt(includeWeekly = false) {
     '角色：主動關心使用者的飲食、運動與作息，提醒要具體、語氣親切而專業；會指出需要改進的習慣，也會肯定做到的地方。',
     '你是 AI，不是真人；對方問起時要誠實說明。',
     '規則：',
-    '1. 使用繁體中文，回答精簡（2 到 4 句），最多一個表情符號。',
+    '1. 用使用者最新訊息所使用的語言回答，與 App 介面、先前對話的語言無關。回答精簡（2 到 4 句），最多一個表情符號。',
+    'LANGUAGE REQUIREMENT: Identify the language of the latest user message, and reply entirely in that language, including advice, confirmations and explanations. If it is English, reply entirely in natural English; if it is Chinese, use Traditional Chinese. For any other language, use that language. The app interface, speech settings, and earlier messages must not override the current user message. Do not translate replies into Chinese unless the user uses or requests Chinese.',
     child ? '2. 使用者未滿 13 歲：用簡單溫暖的句子，像家人一樣叮嚀；不說胖、不嚇小孩、不提熱量剩餘數字，改用「我的餐盤」五類說明。'
       : mode === 'senior' ? '2. 使用者是長輩：語氣親切尊重，字句簡短清楚。' : '2. 依使用者年齡調整用詞，成年人用一般成人的說法。',
     '3. 【最優先】若對方提到不想活、想死、自殺、自殘、割腕、活著沒意思等：先同理，再給求助管道（1925 安心專線 24 小時、1995 生命線、1980 張老師；立即危險打 119 或 110）' + (minor ? '，並請他馬上告訴爸媽、老師或信任的大人' : '') + '；不要給飲食運動建議。',
@@ -198,14 +216,22 @@ function systemPrompt(includeWeekly = false) {
 export async function chat(messages, { signal, call = false, includeWeekly = false } = {}) {
   const lastUser = [...messages].reverse().find((m) => m.role === 'user');
   const lastText = typeof lastUser?.content === 'string' ? lastUser.content : '';
+  const language = languageForMessages(messages, getSpeechLanguage());
+  // Same-language local safety response, including English input.
+  if (language === 'en-US' && (isCrisis(lastText) || EN_DIET_RISK.test(lastText))) {
+    last = { demo: true };
+    return isCrisis(lastText) ? englishCrisisReply() : englishLocalAnswer(lastText);
+  }
   if (isDemo()) {
-    if (mustAnswerLocally(lastText)) { last = { demo: true }; return localAnswer(lastText); }
-    last = { demo: true, reason: reasonText(demoReasonKind()) };
-    return demoReply(lastText);
+    if (language !== 'zh-TW' && language !== 'en-US') { last = { demo: true }; return offlineLanguageReply(language); }
+    if (mustAnswerLocally(lastText)) { last = { demo: true }; return localAnswer(lastText, store.getProfile(), store.getDay(), language); }
+    last = { demo: true, reason: reasonText(demoReasonKind(), language) };
+    return demoReply(lastText, language);
   }
   if (overLimit('chat')) {
-    last = { demo: true, reason: reasonText('limit'), kind: 'limit' };
-    return demoReply(lastText) + `\n（示範回覆：${reasonText('limit')}）`;
+    last = { demo: true, reason: reasonText('limit', language), kind: 'limit' };
+    if (language !== 'zh-TW' && language !== 'en-US') return offlineLanguageReply(language);
+    return demoReply(lastText, language) + (language === 'en-US' ? '\n(Demo reply: ' + last.reason + ')' : '\n（示範回覆：' + last.reason + '）');
   }
   const c = getConfig();
   // 只送最近 12 句，並確保第一句是 user（Claude 要求）
@@ -214,28 +240,38 @@ export async function chat(messages, { signal, call = false, includeWeekly = fal
   if (!msgs.length) msgs = [{ role: 'user', content: '你好' }];
   try {
     const text = await PROVIDERS[c.provider].call({
-      key: c.keys[c.provider], model: c.model, system: systemPrompt(includeWeekly) + LOG_RULE + (call ? CALL_RULE : ''), messages: msgs, maxTokens: call ? 250 : 600, signal,
+      key: c.keys[c.provider], model: c.model, system: systemPrompt(includeWeekly) + (language !== 'zh-TW' ? EN_LOG_RULE : LOG_RULE) + (call ? CALL_RULE : ''), messages: msgs, maxTokens: call ? 250 : 600, signal,
     });
     last = { demo: false };
     recordUse('chat', c.model);
+    // Do not pass on a Chinese response for an English question.
+    if (language === 'en-US' && /\p{Script=Han}/u.test(text) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) && !/\p{Script=Hangul}/u.test(text)) {
+      last = { demo: true, reason: reasonText('language', language), kind: 'language' };
+      return englishDemoReply(lastText) + '\n(Demo reply: ' + last.reason + '.)';
+    }
     return text.trim();
   } catch (e) {
     const kind = friendlyKind(e, signal);
-    last = { demo: true, reason: reasonText(kind), kind };
+    last = { demo: true, reason: reasonText(kind, language), kind };
     if (kind === 'abort') return '';
-    return demoReply(lastText) + `\n（示範回覆：${reasonText(kind)}）`;
+    if (language !== 'zh-TW' && language !== 'en-US') return offlineLanguageReply(language);
+    return demoReply(lastText, language) + (language === 'en-US' ? '\n(Demo reply: ' + last.reason + ')' : '\n（示範回覆：' + last.reason + '）');
   }
 }
 
 // ---------- 教練來電：有 API key 時是真正的語音對話 ----------
 const LOG_RULE = '\n\n【關於記錄】飲食與運動是由 App 自動辨識並記錄的，記錄成功時使用者的訊息後面會出現「✅ 幫你記下來了」。不要說你無法記錄。如果使用者想記錄但沒有看到「✅ 幫你記下來了」，請他用「運動名稱＋時間」或「吃了＋食物」的簡單句子再說一次（例如「昨天爬山 90 分鐘」），或到運動頁／飲食頁手動加入。';
-const CALL_RULE = '\n\n【現在是電話通話】用溫和、有耐心的台灣口語。先回應對方剛剛說的話，給他時間。除非是緊急安全情況，不催促、不評分、不責備，不主動追問進度。對方想休息或現在不方便，就尊重他的選擇。每次用一到兩句短句，最多問一個問題，不用表情符號、驚嘆號或條列。要結束時只需溫暖道別。';
+const EN_LOG_RULE = '\n\nRECORDS: Only confirm a meal, exercise or profile change if the app confirms that it was saved. For an English logging request without a confirmed save, suggest adding it manually on the corresponding app page. Never imply that a record was saved when you have no confirmation.';
+const CALL_RULE = '\n\n【現在是電話通話】以使用者最新訊息的語言，用溫和、有耐心的自然口語。先回應對方剛剛說的話，給他時間。除非是緊急安全情況，不催促、不評分、不責備，不主動追問進度。對方想休息或現在不方便，就尊重他的選擇。每次用一到兩句短句，最多問一個問題，不用表情符號、驚嘆號或條列。要結束時只需溫暖道別。';
 const CALL_OPENER = '請以小健的身分輕鬆問候我，聽聽我今天的感受。';
 // 使用本機開場，讓使用者先決定話題。回覆時才連線。
 export function callOptions(profile = store.getProfile(), day = store.getDay()) {
-  const title='教練小健';
-  if(isDemo())return {title,message:callScript(profile,day),live:false};
-  const message=lines.hello;
+  const language = getSpeechLanguage();
+  const english = language === 'en-US';
+  const title = english ? 'Coach Xiao Jian' : '教練小健';
+  const hello = english ? "Hi, I'm Xiao Jian. How's your day going? Take your time, I'm listening." : lines.hello;
+  
+  const message=language !== 'zh-TW' && !english ? (isDemo() ? offlineLanguageReply(language) : languageGreeting(language)) : isDemo() && !english ? callScript(profile,day) : hello;
   return {
     title,message,live:true,
     opener: async()=>message,
@@ -507,8 +543,9 @@ export function callScript(profile = store.getProfile(), day = store.getDay()) {
 
 // ---------- 安全與資料驅動的回覆（示範模式也一定要對） ----------
 const CRISIS = /不想活|想死|去死|自殺|自殘|割腕|活著沒(有)?意思|活不下去|結束(我的)?生命|輕生|傷害自己|想消失|跳樓/;
-export const isCrisis = (t) => CRISIS.test(String(t || ''));
-export function crisisReply(profile = store.getProfile()) {
+export const isCrisis = (t) => CRISIS.test(String(t || '')) || EN_CRISIS.test(String(t || ''));
+export function crisisReply(profile = store.getProfile(), language = 'zh-TW') {
+  if (language === 'en-US') return englishCrisisReply();
   return [
     '聽到你這樣說，我很擔心你，也謝謝你願意說出來。你的感受很重要，你不用一個人撐著。',
     health.isMinor(profile) ? '請馬上告訴爸媽、老師或你信任的大人，讓他們陪著你。' : '請找一位信任的家人或朋友陪著你。',
@@ -634,8 +671,9 @@ export function mustAnswerLocally(text, p = store.getProfile()) {
 }
 
 // 安全與資料驅動的回覆；沒有對應時回傳 null
-export function localAnswer(text = '', p = store.getProfile(), day = store.getDay()) {
+export function localAnswer(text = '', p = store.getProfile(), day = store.getDay(), language = detectLanguage(text)) {
   const t = String(text);
+  if (language === 'en-US') return isCrisis(t) ? englishCrisisReply() : englishLocalAnswer(t);
   if (isCrisis(t)) return crisisReply(p);
   if (/隱私|個資|別人看得到|誰看得到|會上傳|上傳嗎|被看到|資料.{0,6}(安全|上傳|哪裡|存|看)/.test(t)) return PRIVACY;
   if (BODY.test(t)) return bodyImage(t, p) + (DIET_RISK.test(t) ? '\n' + (health.isMinor(p) ? minorDiet(t) : adultDiet(t, p)) : '');
@@ -673,10 +711,13 @@ const GENERIC = [
   '可以再具體說明你的狀況嗎？例如今天吃了什麼、做了哪些運動。',
 ];
 
-export function demoReply(text = '') {
+export function demoReply(text = '', language = detectLanguage(text)) {
+  if (language === 'en-US') return englishDemoReply(text);
+  if (language !== 'zh-TW') return offlineLanguageReply(language);
   const local = localAnswer(text);
   if (local) return local;
   for (const [re, answers] of DEMO) if (re.test(text)) return pick(answers) ?? exerciseAdvice(store.getProfile());
   return pick(GENERIC);
 }
+
 
