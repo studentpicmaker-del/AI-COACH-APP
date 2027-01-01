@@ -1,8 +1,10 @@
 // 離線快取：第一次打開時把所有檔案存進手機，之後沒網路也能用。
 // 有網路時優先拿最新版（所以改程式後不用手動清快取），沒網路時用存好的版本。
-const CACHE = 'aicoach-v25-line-chart';
-const RELEASE = '20270101-8';
+const CACHE = 'aicoach-v26-gentle-voice';
+const RELEASE = '20270101-9';
 const FILES = [
+  './js/call-lines.js?v=' + RELEASE,
+  ...['hello','walk','rest','active','move','bye'].map(name=>'./audio/'+name+'.mp3'),
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/pages.css', './css/ai.css', './css/food.css', './css/exercise.css',
   './js/main.js', './js/store.js', './js/weekly.js', './js/daily-health.js', './js/pages/health-records.js', './js/profile-habits.js', './js/ui.js', './js/icons.js', './js/mascot.js', './js/quicklog.js', './js/activities.js', './js/health.js', './js/foods.js',
@@ -12,8 +14,9 @@ const FILES = [
   './js/pages/score.js', './js/pages/settings.js', './js/pages/teacher.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   // 精確快取新版入口與路由，保留舊路徑的離線相容性。
+  './js/ui.js?v=' + RELEASE, './js/ai/index.js?v=' + RELEASE, './js/call-voice.js?v=' + RELEASE,
   './js/picnic.js?v=20270101-7', './js/mascot.js?v=20270101-7', './css/picnic.css?v=20270101-7',
-  './js/daily-health.js?v=20270101-6', './js/pages/health-records.js?v=' + RELEASE, './css/pages.css?v=' + RELEASE, './js/main.js?v=' + RELEASE,
+  './js/daily-health.js?v=20270101-6', './js/pages/health-records.js?v=20270101-8', './css/pages.css?v=' + RELEASE, './js/main.js?v=' + RELEASE,
   ...['coach', 'body', 'food', 'exercise', 'score', 'settings', 'teacher'].map(page => './js/pages/' + page + '.js?v=' + RELEASE),
 ];
 

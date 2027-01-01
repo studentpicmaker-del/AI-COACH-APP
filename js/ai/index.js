@@ -1,3 +1,4 @@
+import { lines } from '../call-lines.js?v=20270101-9';
 // AI 轉接層：頁面只要 import 這個檔，不用管是哪一家 AI 公司
 // key 只存在這支手機的瀏覽器（store 'teacher.ai'），絕對不寫進程式碼、不印到 console。
 import * as store from '../store.js';
@@ -228,16 +229,17 @@ export async function chat(messages, { signal, call = false, includeWeekly = fal
 
 // ---------- 教練來電：有 API key 時是真正的語音對話 ----------
 const LOG_RULE = '\n\n【關於記錄】飲食與運動是由 App 自動辨識並記錄的，記錄成功時使用者的訊息後面會出現「✅ 幫你記下來了」。不要說你無法記錄。如果使用者想記錄但沒有看到「✅ 幫你記下來了」，請他用「運動名稱＋時間」或「吃了＋食物」的簡單句子再說一次（例如「昨天爬山 90 分鐘」），或到運動頁／飲食頁手動加入。';
-const CALL_RULE = '\n\n【現在是電話通話】你主動打電話給使用者。用口語、每次只說 1 到 2 句短句，不用表情符號、不用條列，像真人講電話一樣，說完可以問對方一個問題。對方說要掛電話時，簡短道別。';
-const CALL_OPENER = '（系統：你現在撥電話給使用者。請先打招呼，再依今天的飲食與運動紀錄，提醒一件最重要的事，並建議一個今天可以做的運動，最後問對方要不要做。）';
-// 回傳給 ui.incomingCall 用的設定：demo 時只念一段固定提醒；有 key 時 opener/converse 會呼叫 AI
+const CALL_RULE = '\n\n【現在是電話通話】用溫和、有耐心的台灣口語。先回應對方剛剛說的話，給他時間。除非是緊急安全情況，不催促、不評分、不責備，不主動追問進度。對方想休息或現在不方便，就尊重他的選擇。每次用一到兩句短句，最多問一個問題，不用表情符號、驚嘆號或條列。要結束時只需溫暖道別。';
+const CALL_OPENER = '請以小健的身分輕鬆問候我，聽聽我今天的感受。';
+// 使用本機開場，讓使用者先決定話題。回覆時才連線。
 export function callOptions(profile = store.getProfile(), day = store.getDay()) {
-  const message = callScript(profile, day);
-  if (isDemo()) return { title: '教練小健', message, live: false };
+  const title='教練小健';
+  if(isDemo())return {title,message:callScript(profile,day),live:false};
+  const message=lines.hello;
   return {
-    title: '教練小健', message, live: true,
-    opener: () => chat([{ role: 'user', content: CALL_OPENER }], { call: true }),
-    converse: (history) => chat([{ role: 'user', content: CALL_OPENER }, ...history], { call: true }),
+    title,message,live:true,
+    opener: async()=>message,
+    converse: history=>chat([{role:'user',content:CALL_OPENER}, ...history],{call:true}),
   };
 }
 
@@ -495,23 +497,12 @@ export function logTip(topics = [], profile = store.getProfile(), day = store.ge
   return coachNudge({ profile, day });
 }
 
-// 教練來電：依目標與年齡給具體運動建議（設定頁也可以用）
+// 模擬來電以簡短的邀請取代連續指令。
 export function callScript(profile = store.getProfile(), day = store.getDay()) {
-  const mode = health.ageMode(profile);
-  const goal = profile ? health.effectiveGoal(profile) : 'keep';
-  const s = health.scoreDay(day, profile);
-  const g = health.exerciseGoal(profile).minutes;
-  const done = s.minutes >= g ? `今天已經運動 ${s.minutes} 分鐘，很棒！` : s.minutes ? `今天已經運動 ${s.minutes} 分鐘，` : '';
-  let plan;
-  const did = (k, id) => (day?.workouts || []).some((w) => w.activity === k || (id != null && w.exerciseId === id));
-  if (mode === 'child') plan = did('rope', 0) ? '跳繩今天做過了，再去打球或騎腳踏車 30 分鐘好不好？做完記得喝水喔 💧' : did('basketball') ? '今天打過球了，再跳繩 300 下就更棒囉！做完記得喝水 💧' : '今天跳繩 300 下或打球 30 分鐘好不好？做完記得喝水喔 💧';
-  else if (mode === 'senior' || hasCond(profile, 'joint')) plan = '今天散步 20 分鐘，再做 10 分鐘椅子操；膝蓋不舒服就休息。';
-  else if (mode === 'teen') plan = goal === 'gain' ? '今天打球 30 分鐘，再做深蹲和伏地挺身各 3 組；練完喝一杯牛奶。' : '今天打球或跳繩 30 分鐘，再伸展 5 分鐘。';
-  else if (goal === 'lose') plan = '今天快走 30 分鐘＋深蹲 3 組（每組 15 下）。';
-  else if (goal === 'gain') plan = '今天重量訓練 40 分鐘，練完補充蛋白質，例如雞胸肉或豆漿。';
-  else plan = '今天快走或騎腳踏車 30 分鐘，結束後伸展 5 分鐘。';
-  const hi = mode === 'child' ? '嗨～我是小健！' : '你好，我是教練小健。';
-  return hi + done + (s.minutes >= g ? '明天可以這樣做：' : '') + plan;
+  if(day?.wellness?.restDay || day?.wellness?.energy==='low')return lines.rest;
+  if(day?.workouts?.length)return lines.active;
+  if(hasCond(profile,'joint') || health.ageMode(profile)==='senior')return lines.move;
+  return lines.walk;
 }
 
 // ---------- 安全與資料驅動的回覆（示範模式也一定要對） ----------

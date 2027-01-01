@@ -1,7 +1,7 @@
 // 首頁「AI教練」：打開就看到教練，主動問候 + 聊天
-import { h, toast, go, speak, incomingCall } from '../ui.js';
+import { h, toast, go, speak, incomingCall } from '../ui.js?v=20270101-9';
 import * as store from '../store.js';
-import * as ai from '../ai/index.js';
+import * as ai from '../ai/index.js?v=20270101-9';
 import { habitTip, habitRows } from '../profile-habits.js';
 import { icon } from '../icons.js';
 import { mascot, moodOf } from '../mascot.js?v=20270101-7';

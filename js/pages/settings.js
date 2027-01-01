@@ -1,5 +1,6 @@
 // 設定：提醒、字體大小、AI 連線入口、示範資料、清除資料、關於。
-import { h, toast, incomingCall, askAdmin } from '../ui.js';
+import { h, toast, incomingCall, askAdmin } from '../ui.js?v=20270101-9';
+import { availableVoices, playVoice, stopVoice, sample } from '../call-voice.js?v=20270101-9';
 import { icon } from '../icons.js';
 import { getSettings, setSettings, getProfile, setProfile, setDay, setRewards, setChat, setItem, clearAll, todayKey } from '../store.js';
 import { FOODS } from '../foods.js';
@@ -9,6 +10,12 @@ import { weekKey, shiftDay, weekDays } from '../weekly.js';
 import { activityKcal } from '../activities.js';
 
 let root = null;
+let removeVoiceListener;
+export function leave(){
+  removeVoiceListener?.();
+  removeVoiceListener=null;
+  stopVoice();
+}
 
 // 字體大小：標準 17px／大 20px。main.js 啟動時也可以呼叫 applyFont() 讓設定一打開就生效。
 export function applyFont(scale = getSettings().fontScale) {
@@ -60,15 +67,54 @@ function label(t) {
 
 // ---------- 教練來電 ----------
 function callCard() {
-  return h('div', { class: 'card row between' },
-    h('div', {}, h('div', { class: 'bold' }, '教練來電'), h('div', { class: 'muted small' }, '到了運動時間，以來電畫面提醒。')),
-    h('button', { class: 'btn ghost', onclick: () => {
-      import('../ai/index.js').then((ai) => setTimeout(() => incomingCall({
-        ...ai.callOptions(),
-        onAccept: () => toast('通話結束'),
-      }), 600));
-    } }, '試用'),
-  );
+  removeVoiceListener?.();
+  const engine=window.speechSynthesis;
+  const prefs=getSettings();
+  const voice=h('select',{id:'call-voice',onchange:()=>save({callVoice:voice.value})});
+  const tempo=h('select',{id:'call-tempo',onchange:()=>save({callTempo:tempo.value})},
+    [['relaxed','慢慢說'],['gentle','輕柔（預設）'],['standard','一般速度']].map(([value,label])=>
+      h('option',{value,selected:value===(prefs.callTempo||'gentle')},label)));
+  const status=h('p',{class:'fine',role:'status'});
+  function save(patch){
+    stopVoice();
+    setSettings({...getSettings(),...patch});
+    status.textContent='已儲存，下次來電就會套用。';
+  }
+  function populate(){
+    const voices=availableVoices(), saved=getSettings().callVoice;
+    voice.replaceChildren(h('option',{value:''},'自動選擇（優先台灣華語）'),
+      ...voices.map(v=>h('option',{value:v.voiceURI,selected:v.voiceURI===saved},v.name+' · '+v.lang)));
+    voice.disabled=!voices.length;
+    voice.hidden=!voices.length;
+    voiceLabel.hidden=voice.hidden;
+    hint.textContent='開場、提醒和道別使用小健的 AI 語音。'+(engine?'即時回覆由裝置朗讀。':'即時回覆會顯示文字。');
+  }
+  const voiceLabel=h('label',{for:'call-voice'},'即時回覆的裝置聲音');
+  const hint=h('p',{class:'fine'});
+  populate();
+  engine?.addEventListener?.('voiceschanged',populate);
+  removeVoiceListener=()=>engine?.removeEventListener?.('voiceschanged',populate);
+  function previewButton(label,text,disabled=false){
+    const button=h('button',{type:'button',class:'btn secondary',disabled,onclick:async()=>{
+      if(button.dataset.playing==='yes'){stopVoice();return;}
+      button.dataset.playing='yes';button.textContent='停止試聽';status.textContent='';
+      const ok=await playVoice(text);
+      button.dataset.playing='no';button.textContent=label;
+      if(!ok && !status.textContent && !root.querySelector('[data-playing=yes]'))status.textContent='試聽已停止。';
+    }},label);
+    return button;
+  }
+  const preview=previewButton('試聽小健',sample);
+  const reply=previewButton('試聽即時回覆','我在聽。你想先聊聊哪一件事？',!engine);
+  return h('div',{class:'card call-preferences'},
+    h('h2',{},'教練來電'),
+    hint,voiceLabel,voice,h('label',{for:'call-tempo'},'通話語速'),tempo,
+    h('div',{class:'grid2 mt'},preview,reply),
+      h('button',{type:'button',class:'btn ghost block mt',onclick:async()=>{
+        stopVoice();
+        const ai=await import('../ai/index.js?v=20270101-9');
+        if(preview.isConnected)incomingCall({...ai.callOptions(),onAccept:()=>toast('通話結束')});
+      }},'試用來電'),status);
 }
 
 // ---------- 字體大小 ----------

@@ -1,3 +1,5 @@
+import { lines } from './call-lines.js?v=20270101-9';
+import { playVoice, stopVoice, availableVoices } from './call-voice.js?v=20270101-9';
 import { getViewDate, isViewingToday, setViewDate } from './store.js';
 import { icon } from './icons.js';
 import { mascot } from './mascot.js?v=20270101-7';
@@ -61,10 +63,12 @@ export function askAdmin(reason = '這個動作需要家長或老師確認。') 
 }
 
 // 模擬來電：網頁 App 不能真的打電話，所以做一個「教練來電」畫面。接聽後進入「通話中」，掛斷才呼叫 onAccept。
-export function incomingCall({ title = '教練小健', message = '運動時間到了。', onAccept, live = false, opener, converse } = {}) {
-  let timer = null, recog = null, ended = false;
+export function incomingCall({ title = '教練小健', message = '嗨，我是小健。今天過得怎麼樣？', onAccept, live = false, opener, converse } = {}) {
+  let timer = null, recog = null, ended = false, pause = null, turn = 0;
+  stopVoice();
+  availableVoices();
   const transcript = [];   // [{role, content}]
-  const close = () => { ended = true; clearInterval(timer); try { recog?.abort(); } catch {} try { speechSynthesis.cancel(); } catch {} overlay.remove(); };
+  const close = () => { ended = true; turn++; clearTimeout(pause); stopVoice(); clearInterval(timer); try { recog?.abort(); } catch {} try { speechSynthesis.cancel(); } catch {} overlay.remove(); };
   const ringing = [
     mascot('cheer', 'call-avatar'),
     h('div', { class: 'call-title' }, title),
@@ -83,6 +87,7 @@ export function incomingCall({ title = '教練小健', message = '運動時間�
     const msgEl = h('div', { class: 'call-message' }, live ? '接通中…' : message);
     const status = h('div', { class: 'call-status' });
     const endCall = () => {
+      if(ended)return;
       const said = transcript.length ? transcript.map((m) => (m.role === 'user' ? '你：' : '小健：') + m.content).join('\n') : message;
       close(); onAccept?.(live && transcript.length ? `📞 通話紀錄\n${said}` : message);
     };
@@ -96,38 +101,49 @@ export function incomingCall({ title = '教練小健', message = '運動時間�
     parts.push(h('button', { class: 'call-end', type: 'button', onclick: endCall }, icon('phone'), h('span', {}, '結束通話')));
     overlay.replaceChildren(...parts);
 
-    async function coachSays(text) {
-      if (ended) return;
+    async function coachSays(text, id, goodbye=false) {
+      if (ended || id!==turn) return;
       transcript.push({ role: 'assistant', content: text });
       msgEl.textContent = text;
       status.textContent = '';
-      await speakAsync(text);
-      if (!ended && live && SR) listen();   // 說完自動聽使用者回答
+      const played=await playVoice(text);
+      if(ended || id!==turn)return;
+      if(goodbye){pause=setTimeout(endCall,played?600:2200);return;}
+      if(!played){status.textContent='語音暫時無法播放，可以看上方文字。';return;}
+      if(live && SR) pause=setTimeout(()=>{if(id===turn&&!ended)listen();},550);
     }
     async function userSaid(text) {
       if (ended) return;
+      const id=++turn;
+      clearTimeout(pause);stopVoice();
+      if(recog){const pending=recog;recog=null;pending.onend=pending.onerror=null;try{pending.abort();}catch{}talkBtn.classList.remove('listening');}
       transcript.push({ role: 'user', content: text });
       msgEl.textContent = '你：' + text;
       status.textContent = '小健正在想…';
-      if (/掛了|再見|拜拜|先這樣|bye/i.test(text) && transcript.length > 2) { await coachSays('好，那我們下次再聊，記得照計畫動一動喔，再見！'); setTimeout(endCall, 400); return; }
-      try { await coachSays(await converse(transcript)); } catch { status.textContent = '連線不穩，請再說一次'; }
+      if (/^(好[的啊啦]?[,， ]*)?(掛了|再見|拜拜|掰掰|先這樣|bye)[啦囉喔了～~。！!，, ]*$/i.test(text.trim())) {
+        await coachSays(lines.bye,id,true);return;
+      }
+      try { await coachSays(await converse(transcript),id); }
+      catch { if(!ended&&id===turn)status.textContent='剛才連線中斷了，方便時再試就好。'; }
     }
     function listen() {
       if (!SR || ended || recog) return;
+      clearTimeout(pause);turn++;stopVoice();
       try {
         recog = new SR(); recog.lang = 'zh-TW'; recog.interimResults = false;
-        status.textContent = '🎙️ 請說話…';
+        status.textContent = '🎙️ 我在聽，慢慢說。';
         talkBtn.classList.add('listening');
         let got = '';
         recog.onresult = (e) => { got = e.results[0][0].transcript; };
-        recog.onerror = () => { status.textContent = '沒聽清楚，按「說話」再試一次，或用打字'; };
-        recog.onend = () => { recog = null; talkBtn.classList.remove('listening'); if (got.trim()) userSaid(got.trim()); else if (!ended && status.textContent === '🎙️ 請說話…') status.textContent = '按「說話」回答小健，或用打字'; };
+        recog.onerror = () => { status.textContent = '剛剛沒聽清楚，可以再按一下說話，或用打字。'; };
+        recog.onend = () => { recog = null; talkBtn.classList.remove('listening'); if (got.trim()) userSaid(got.trim()); else if (!ended && status.textContent === '🎙️ 我在聽，慢慢說。') status.textContent = '想聊的時候，再按一下說話就好。'; };
         recog.start();
       } catch { recog = null; status.textContent = '這支手機不能用語音，請用打字回覆'; }
     }
     if (live) {
-      opener().then((t) => coachSays(t || message)).catch(() => coachSays(message));
-    } else speak(message);
+      const id=++turn;
+      opener().then(t=>coachSays(t||message,id),()=>coachSays(message,id));
+    } else coachSays(message,++turn);
   }
   document.body.append(overlay);
   try { navigator.vibrate?.([400, 200, 400]); } catch {}
@@ -151,21 +167,6 @@ export function dateBar(onChange) {
       : h('button', { class: 'date-nav', type: 'button', 'aria-label': '後一天', onclick: () => shift(1) }, '›'),
     today ? '' : h('button', { class: 'date-today', type: 'button', onclick: () => { setViewDate(null); onChange?.(); } }, '回到今天'),
   );
-}
-
-// 念完才繼續（通話用）
-export function speakAsync(text) {
-  return new Promise((resolve) => {
-    try {
-      if (!('speechSynthesis' in window)) return resolve();
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ''));
-      u.lang = 'zh-TW'; u.rate = 1;
-      u.onend = u.onerror = () => resolve();
-      speechSynthesis.speak(u);
-      setTimeout(resolve, 20000); // 保險：最多等 20 秒
-    } catch { resolve(); }
-  });
 }
 
 // 用手機內建的語音念出來（不需要網路）
