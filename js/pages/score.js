@@ -3,7 +3,7 @@ import { h, toast, askAdmin } from '../ui.js';
 import { getProfile, getRewards, todayKey, getViewDate, getDay, listDays } from '../store.js';
 import { isMinor } from '../health.js';
 import { dailyAdvice, dailyAnalysisSummary, weekHealth, formatMetric, hasRecord } from '../daily-health.js?v=20270101-6';
-import { recordTabs, historyTabs, calendarCard, dailyCard, linkedRecordsCard, weeklyReportCard, trendsCard } from './health-records.js?v=20270101-6';
+import { recordTabs, historyTabs, calendarCard, dailyCard, linkedRecordsCard, weeklyReportCard, trendsCard } from './health-records.js?v=20270101-8';
 import { HABITS, REWARD_COST, weekKey, weekDays, weekLabel, getWeek, getWeeks, previousWeek, weekProgress, setWeeklyGoal, setHabitDay, setRewardName, redeemReward, weeklyAdvice } from '../weekly.js';
 import * as ai from '../ai/index.js';
 

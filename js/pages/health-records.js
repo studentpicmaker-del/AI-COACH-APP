@@ -145,15 +145,98 @@ export function weeklyReportCard(openDaily) {
         h('p',{class:'fine'},'比較上週相同經過天數；紀錄天數可能不同。運動時間可能含估算，不作為評分依據。'))]
       : h('div',{class:'health-empty weekly-empty'},h('p',{},'這週還沒有每日健康資料。'),h('button',{type:'button',class:'record-text-button',onclick:openDaily},'前往今日紀錄 ›')));
 }
+// 圖表保留每個日期的位置。只連接相鄰且有紀錄的兩點，0 是有效數值。
+function trendPlot(groups, key) {
+  const metric = METRICS[key];
+  const values = groups.map(g => Number.isFinite(g[key]) ? g[key] : null);
+  const last = values.reduce((index,v,i) => v === null ? index : i, -1);
+  const dateLabel = g => g.start === g.end ? short(g.start) : short(g.start)+' – '+short(g.end);
+  const format = v => formatMetric(v, metric.digits);
+  const title = metric.label+'（'+metric.unit+'）';
+  // 刻度從零起算，次數與天數顯示整數。
+  const peak = Math.max(0,...values.filter(v => v !== null));
+  const rough = Math.max(peak / 4, metric.digits ? 0.5 : 1);
+  const base = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(v => v * base)
+    .find(v => v >= rough && (metric.digits || Number.isInteger(v)));
+  const ticks = peak > 0 ? Math.ceil(peak / step) : last < 0 ? 4 : 1;
+  const max = step * ticks;
+  const x = i => (i + 0.5) * 100 / values.length;
+  const y = v => 100 - v / max * 100;
+  const chart = h('div',{class:'trend-graph',role:'group','aria-label':title+'折線圖'});
+  const plot = h('div',{class:'trend-plot'});
+  const readout = h('div',{class:'trend-readout',role:'status','aria-atomic':'true'});
+  const axisLabels = Array.from({length:ticks+1},(_,i)=>format(step*i));
+  const axis = h('div',{class:'trend-scale','aria-hidden':'true'},
+    last < 0 ? '' : axisLabels.map((label,i)=>h('span',{style:{top:y(i*step)+'%'}},label)));
+  const lines = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  lines.setAttribute('viewBox','0 0 100 100');
+  lines.setAttribute('preserveAspectRatio','none');
+  lines.setAttribute('aria-hidden','true');
+  let segment = [];
+  function finishSegment() {
+    if (segment.length >= 2) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      path.setAttribute('points',segment.join(' '));
+      path.setAttribute('vector-effect','non-scaling-stroke');
+      lines.append(path);
+    }
+    segment = [];
+  }
+  values.forEach((v,i) => {
+    if (v === null) finishSegment();
+    else segment.push(x(i)+','+y(v));
+  });
+  finishSegment();
+  const controls = [];
+  function select(i) {
+    const g=groups[i], val=values[i];
+    controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+    readout.replaceChildren(
+      h('div',{},h('strong',{},dateLabel(g)),h('span',{class:'fine'},'實際紀錄 '+g[metric.samples]+' 天')),
+      h('div',{class:'trend-number'},format(val),h('small',{},' '+metric.unit)));
+  }
+  plot.append(...axisLabels.map((_,i)=>h('div',{class:'trend-rule',style:{top:y(i*step)+'%'}})),lines);
+  const endIndex = values.length-1;
+  const marks = h('div',{class:'trend-marks','aria-hidden':'true'});
+  values.forEach((v,i) => {
+    const g=groups[i], left=x(i)+'%';
+    if (i===endIndex || (i%2===0 && i<endIndex-1)) {
+      marks.append(h('span',{style:{left}},short(g.start)));
+    }
+    if (v===null) return;
+    const label=dateLabel(g)+'，'+format(v)+' '+metric.unit+'，實際紀錄 '+g[metric.samples]+' 天';
+    const button=h('button',{type:'button',class:'trend-point',style:{left,width:(100/values.length)+'%'},
+      'aria-label':label,onclick:()=>select(i),onfocus:()=>select(i)},
+      h('span',{class:'trend-dot',style:{top:y(v)+'%'}}));
+    controls[i]=button;
+    plot.append(button);
+  });
+  chart.append(axis,plot,marks);
+  if(last<0) {
+    plot.append(h('div',{class:'trend-empty',role:'status'},
+      h('span',{},'尚無'+metric.label+'紀錄'),
+      h('small',{},'記下第一筆後，折線圖就會出現資料點。')));
+    return chart;
+  }
+  select(last);
+  const hasLine=values.some((v,i)=>v!==null && i>0 && values[i-1]!==null);
+  const note=hasLine?'點選圓點可查看數值，沒填的區間會留空。':
+    groups.length===7?'連續兩天都有紀錄時，圓點就會連成線。':'相鄰兩個區間都有紀錄時，圓點就會連成線。';
+  const table=h('details',{class:'record-details trend-table'},h('summary',{},'查看各日期與數值'),
+    groups.map((g,i)=>h('div',{class:'trend-row'},
+      h('span',{},dateLabel(g)),h('strong',{},values[i]===null?'未記錄':format(values[i])+' '+metric.unit),
+      h('span',{class:'fine'},g[metric.samples]+' 天有紀錄'))));
+  return h('div',{class:'health-chart'},readout,chart,h('p',{class:'fine'},note),table);
+}
+
 export function trendsCard(state,draw) {
   const groups=trendHealth(state.days), m=METRICS[state.metric];
-  const values=groups.map(g=>g[state.metric]), max=Math.max(1,...values.filter(x=>x!=null));
+  const period=state.days===7?'每日':state.days===30?'每 5 天彙整':'每 10 天彙整';
   return h('section',{class:'card'},h('h2',{},'長期健康趨勢'),
     h('div',{class:'record-tabs trend-range-tabs','aria-label':'趨勢時間範圍'},[[7,'近一週'],[30,'近一月'],[90,'近三月']].map(([v,l])=>h('button',{type:'button',class:state.days===v?'active':'','aria-pressed':String(state.days===v),onclick:()=>{state.days=v;draw();}},l))),
     h('div',{class:'trend-select'},field('查看項目',h('select',{'aria-label':'趨勢項目',onchange:e=>{state.metric=e.target.value;draw();}},Object.entries(METRICS).map(([k,v])=>h('option',{value:k,selected:k===state.metric},v.label))))),
-    h('p',{class:'fine'},state.days===7?'每一天':state.days===30?'每 5 天彙整':'每 10 天彙整','・',m.label+'（'+m.unit+'）'),
-    values.every(v=>v==null)?h('div',{class:'health-empty'},'這段時間還沒有此項資料，開始記錄後就能查看趨勢。'):'',
-    h('div',{class:'health-chart',role:'img','aria-label':m.label+' '+groups.map(g=>short(g.start)+' '+formatMetric(g[state.metric],m.digits)).join('、')},
-      groups.map(g=>{const val=g[state.metric];return h('div',{class:'health-chart-row'},h('span',{class:'health-chart-label'},g.start===g.end?short(g.start):short(g.start)+'–'+short(g.end)),h('div',{class:'health-chart-track'},val==null?'':h('div',{class:'health-chart-bar',style:{width:(val/max*100)+'%'}})),h('span',{class:'health-chart-value'},formatMetric(val,m.digits)),h('span',{class:'health-chart-count'},g[m.samples]+'天'));})),
-    h('p',{class:'fine'},'— 代表沒有資料。每個區間標示實際紀錄天數；平均值只計已填日期，總量只計已記錄數值。運動時間可能含估算。'));
+    h('p',{class:'fine'},period+'・'+m.label+'（'+m.unit+'）'),
+    trendPlot(groups,state.metric),
+    state.metric==='minutes'?h('p',{class:'fine'},'運動時間可能包含估算。'):'');
 }

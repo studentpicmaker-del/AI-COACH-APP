@@ -368,15 +368,35 @@ label.btn { margin: 0; font-size: inherit; color: #fff; }
 .health-moods span { font-size:.82em; border-radius:999px; padding:6px 10px; background:var(--surface); }
 .trend-select { margin-top:14px; }
 .health-empty { background:var(--surface); padding:14px; border-radius:12px; font-size:.88em; color:var(--muted); margin:10px 0; }
-.health-chart { display:flex; flex-direction:column; gap:12px; padding:12px 0; }
-.health-chart-row { display:grid; grid-template-columns:minmax(73px,auto) minmax(28px,1fr) minmax(36px,auto) 27px; align-items:center; gap:6px; font-size:.73em; font-variant-numeric:tabular-nums; }
-.health-chart-label { color:var(--muted); white-space:nowrap; font-size:.94em; }
-.health-chart-track { background:var(--surface); height:13px; border-radius:999px; overflow:hidden; }
-.health-chart-bar { background:linear-gradient(90deg,var(--accent-strong),#68bd99); height:100%; border-radius:999px; }
-.health-chart-value { text-align:right; font-weight:700; color:var(--accent-strong); }
-.health-chart-count { color:var(--muted); text-align:right; }
+.health-chart { margin-top:12px; font-variant-numeric:tabular-nums; }
+.trend-readout { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:11px 15px; border-radius:15px; background:var(--accent-soft); }
+.trend-readout strong { font-size:.92em; }
+.trend-readout .fine { display:block; margin:0; }
+.trend-number { font-size:1.45em; font-weight:750; color:var(--accent-strong); }
+.trend-number small { font-size:.6em; font-weight:550; }
+.trend-graph { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 9px; padding:24px 4px 0 0; }
+.trend-scale,.trend-plot,.trend-marks { position:relative; }
+.trend-scale,.trend-marks { color:var(--muted); font-size:calc(12px * var(--k)); }
+.trend-scale span { position:relative; display:block; height:0; line-height:0; text-align:right; }
+.trend-plot { height:clamp(155px,26vh,220px); background:linear-gradient(transparent, #f4fbf7); }
+.trend-empty { position:absolute; inset:0; display:grid; justify-items:center; align-content:center; gap:4px; text-align:center; }
+.trend-empty span,.trend-empty small { background:#f9fdfa; padding:0 6px; color:var(--muted); }
+.trend-empty span { font-weight:600; color:var(--accent-strong); }
+.trend-rule { position:absolute; width:100%; border-top:1px dashed var(--line); }
+.trend-rule:first-child { border-top-style:solid; border-color:#b4cec0; }
+.trend-plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke:var(--accent); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; }
+.trend-point { position:absolute; transform:translateX(-50%); height:100%; top:0; padding:0; border:0; background:none; cursor:pointer; }
+.trend-dot { position:absolute; left:50%; width:11px; height:11px; border:2.5px solid var(--accent); border-radius:50%; transform:translate(-50%,-50%); background:white; }
+.trend-point[aria-pressed=true] .trend-dot { width:14px; height:14px; background:var(--accent-strong); border:2px solid white; box-shadow:0 0 0 5px #26875c30; }
+.trend-point:focus-visible { outline:2px solid var(--accent-strong); outline-offset:1px; border-radius:9px; }
+.trend-marks { grid-column:2; height:32px; }
+.trend-marks span { position:absolute; top:11px; transform:translateX(-50%); white-space:nowrap; }
+.trend-row { display:flex; align-items:center; flex-wrap:wrap; gap:5px 12px; padding:9px 0; border-bottom:1px solid var(--line); font-size:.86em; }
+.trend-row strong { margin-left:auto; color:var(--accent-strong); }
+.trend-row .fine { margin:0; }
+@media(max-width:410px){.trend-marks span:not(:first-child):not(:last-child):nth-child(even) { visibility:hidden; } .trend-row .fine { flex-basis:100%; text-align:right; }}
 .health-history-details p { margin:5px 0; }
-@media(max-width:360px) { .record-calendar { gap:2px; } .record-date { min-height:36px; } .health-form .grid2 { grid-template-columns:1fr; } .health-chart-row { gap:4px; } }
+@media(max-width:360px) { .record-calendar { gap:2px; } .record-date { min-height:36px; } .health-form .grid2 { grid-template-columns:1fr; } }
 
 /* 2.1：以使用流程組織頁面，詳細資料按需展開。 */
 .records-view > * { max-width:720px; margin-inline:auto; }

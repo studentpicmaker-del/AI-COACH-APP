@@ -1,7 +1,7 @@
 // 離線快取：第一次打開時把所有檔案存進手機，之後沒網路也能用。
 // 有網路時優先拿最新版（所以改程式後不用手動清快取），沒網路時用存好的版本。
-const CACHE = 'aicoach-v24-picnic';
-const RELEASE = '20270101-7';
+const CACHE = 'aicoach-v25-line-chart';
+const RELEASE = '20270101-8';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/pages.css', './css/ai.css', './css/food.css', './css/exercise.css',
@@ -12,8 +12,8 @@ const FILES = [
   './js/pages/score.js', './js/pages/settings.js', './js/pages/teacher.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   // 精確快取新版入口與路由，保留舊路徑的離線相容性。
-  './js/picnic.js?v=' + RELEASE, './js/mascot.js?v=' + RELEASE, './css/picnic.css?v=' + RELEASE,
-  './js/daily-health.js?v=20270101-6', './js/pages/health-records.js?v=20270101-6', './css/pages.css?v=' + RELEASE, './js/main.js?v=' + RELEASE,
+  './js/picnic.js?v=20270101-7', './js/mascot.js?v=20270101-7', './css/picnic.css?v=20270101-7',
+  './js/daily-health.js?v=20270101-6', './js/pages/health-records.js?v=' + RELEASE, './css/pages.css?v=' + RELEASE, './js/main.js?v=' + RELEASE,
   ...['coach', 'body', 'food', 'exercise', 'score', 'settings', 'teacher'].map(page => './js/pages/' + page + '.js?v=' + RELEASE),
 ];
 
