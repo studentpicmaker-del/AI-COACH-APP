@@ -6,7 +6,7 @@
 - PWA：`manifest.webmanifest` + `sw.js`（快取所有檔案，離線可用）。
 - 以 iPhone（Safari、寬 390px 左右）為主設計，安全區域用 `env(safe-area-inset-*)`。
 - 全部繁體中文、國小生用語、字大（內文 ≥ 18px）、按鈕大（高 ≥ 48px）。
-- 資料只存在手機：全部用 `js/store.js`（localStorage），不送到任何伺服器（AI 呼叫除外，只送當次對話／照片）。
+- 資料只存在手機：全部用 `js/store.js`（localStorage），不送到任何伺服器（AI 呼叫除外，會送當次對話／照片與相關健康摘要；明確同意時才包括近期週紀錄）。
 
 ## 檔案分工
 ```
@@ -14,6 +14,7 @@ index.html            App 外殼：頂部標題、內容區 #view、底部分頁
 css/app.css           全部樣式（顏色變數在 :root）
 js/main.js            啟動、路由（#coach #body #food #exercise #score #teacher）
 js/store.js           本機資料（profile、每日紀錄、點數、對話）
+js/weekly.js          每週健康習慣、測量快照、積分及兌換規則
 js/health.js          BMI、兒童 BMI 標準、每日熱量（BMR/TDEE）、評分計算
 js/foods.js           常見食物熱量表
 js/ui.js              共用小工具：h() 建元素、toast()、模擬來電畫面
@@ -53,3 +54,8 @@ await ai.estimateFood(imageDataUrl)           // 回傳 {items:[{name, grams, kc
 ai.coachNudge(context)                        // 依今日資料產生主動提醒文字（可用示範規則）
 ```
 供應商：claude / openai / gemini，各一個檔，瀏覽器直接 fetch 官方 API。key 存 localStorage，只在「老師設定」頁輸入。
+
+
+## 每週健康紀錄
+
+以本機週一日期為週識別碼，週一到週日。每週設定一項健康習慣及完成天數，自行勾選已過日期；達標時同一次保存週紀錄與 1 積分，每週只能獲得一次。每週測量可選填身高、體重，與最近一次實際紀錄比較，不影響積分。固定 5 積分兌換自訂獎勵，舊未使用點數保留。資料保存在 rewards.weeks、rewards.redemptions；使用者確認線上週分析時才會加入最近最多四筆週紀錄，未成年需家長確認。測試：node tests/weekly.test.mjs。

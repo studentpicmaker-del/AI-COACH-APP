@@ -1,6 +1,7 @@
 // AI 轉接層：頁面只要 import 這個檔，不用管是哪一家 AI 公司
 // key 只存在這支手機的瀏覽器（store 'teacher.ai'），絕對不寫進程式碼、不印到 console。
 import * as store from '../store.js';
+import { getWeek, weeklyAdvice, weeklySummary } from '../weekly.js';
 import { shareHabitRows, habitTip } from '../profile-habits.js';
 import * as claude from './claude.js';
 import * as openai from './openai.js';
@@ -129,7 +130,7 @@ export function goalPlan(p, goalKg = Number(p?.goalWeightKg) || null) {
   return { goalKg, diff, perWeek: Math.round(perWeek * 10) / 10, weeks, when: weeks ? `${done.getFullYear()}/${done.getMonth() + 1}` : '', target, tdee };
 }
 
-export function summary() {
+export function summary({ includeWeekly = false } = {}) {
   const p = store.getProfile();
   const day = store.getDay();
   const lines = [];
@@ -156,11 +157,12 @@ export function summary() {
   lines.push(meals.length ? `今天吃了 ${meals.length} 餐：${meals.map((m) => m.name).join('、')}，共約 ${Math.round(s.eaten)} 大卡，蛋白質約 ${Math.round(meals.reduce((t, m) => t + mealProtein(m), 0))} 克。` : '今天尚未記錄飲食。');
   const w = day.workouts || [];
   lines.push(w.length ? `今天運動：${w.map((x) => workoutLabel(x, byId)).join('、')}，共約 ${s.minutes} 分鐘（目標 ${health.exerciseGoal(p).minutes} 分鐘）。` : '今天尚未運動。');
-  if (p) lines.push(`今日評分：總分 ${s.total}（飲食 ${s.diet ?? '未記錄'}、運動 ${s.exercise}）${s.over ? '，已吃超過建議量' : s.under ? '，到目前為止吃得偏少' : ''}。只能根據這些資料說話，沒有其他天的比較資料。`);
+  if (p) lines.push(`今日評分：總分 ${s.total}（飲食 ${s.diet ?? '未記錄'}、運動 ${s.exercise}）${s.over ? '，已吃超過建議量' : s.under ? '，到目前為止吃得偏少' : ''}。每日分數不影響每週積分。`);
+  if (includeWeekly) lines.push('每週健康紀錄（最近最多四筆週紀錄；沒有填寫的資料不可推測）：', weeklySummary(), '目前可用積分：' + store.getRewards().points + '，每次兌換需要 5 分。');
   return lines.join('\n');
 }
 
-function systemPrompt() {
+function systemPrompt(includeWeekly = false) {
   const p = store.getProfile();
   const mode = health.ageMode(p);
   const minor = health.isMinor(p);
@@ -178,20 +180,21 @@ function systemPrompt() {
       : '4. 不提供極端節食、不吃飯、斷食或減肥藥建議，要勸阻；減重以每週約 0.5 公斤為上限，時程請用下方「目標體重」資料。',
     '5. 不評論身材外表；對方有身材焦慮時先同理，可以用實際 BMI 判讀安撫；被嘲笑屬於霸凌，鼓勵告訴老師或家長。',
     '6. 有膝蓋／關節不適或是長輩：只推薦低衝擊運動（散步、快走、太極拳、椅子操、伸展、游泳），不推跳繩、開合跳、深蹲；疼痛時休息並就醫。高血壓：少鹽（醬料另放、少醃漬加工、湯不喝完、每日鹽少於 6 克、多蔬果）並照醫師指示用藥。血糖偏高：少含糖飲料、定時定量、全穀取代精緻澱粉、定期就醫追蹤。',
-    '7. 隱私：資料只存在這支手機的瀏覽器；只有和 AI 聊天或拍照時，那次的內容會送給 AI 服務商。不詢問、不記錄真實姓名、住址、學校、電話。',
+    '7. 隱私：資料只存在這支手機的瀏覽器；只有使用線上 AI 時，相關內容及健康摘要會送給選定的 AI 服務商，最近週紀錄只在使用者明確同意分析時提供。不詢問、不記錄真實姓名、住址、學校、電話。',
     '8. 只根據下方資料回答數字（熱量、蛋白質、分數、時程），不要編造，也不要說「比上週多」這類沒有資料的比較。',
     '9. 你不是醫師。身體不適、受傷、疼痛、頭暈等請建議就醫' + (minor ? '，並告知家長。' : '。'),
     '10. 依自願分享的生活習慣提供溫和、可執行的建議；尊重個人喜好、身體感受與休息需求。沒有資料時不要猜測。新增的生活習慣不得用來判定健康分數、推測疾病或改變體重與熱量目標。',
     '11. 未滿 18 歲或年齡未知時，以健康成長、規律用餐、舒服的活動、休息與正向鼓勵為主；不提供熱量或體重目標、減重時程及限制飲食的建議。',
+    '12. 每週積分只依使用者設定的健康習慣完成天數判定，每週最多1分、固定5分兌換；身高、體重變動不給分或扣分，不以體重、BMI或熱量評估成功，不要求補償性運動或限制進食。根據真實週紀錄提供溫和可行的下一步；沒有資料就說明。',
     '',
     '目前資料：',
-    summary(),
+    summary({ includeWeekly }),
   ].join('\n');
 }
 
 // ---------- 對話 ----------
 // messages: [{role:'user'|'assistant', content:string}]
-export async function chat(messages, { signal, call = false } = {}) {
+export async function chat(messages, { signal, call = false, includeWeekly = false } = {}) {
   const lastUser = [...messages].reverse().find((m) => m.role === 'user');
   const lastText = typeof lastUser?.content === 'string' ? lastUser.content : '';
   if (isDemo()) {
@@ -210,7 +213,7 @@ export async function chat(messages, { signal, call = false } = {}) {
   if (!msgs.length) msgs = [{ role: 'user', content: '你好' }];
   try {
     const text = await PROVIDERS[c.provider].call({
-      key: c.keys[c.provider], model: c.model, system: systemPrompt() + LOG_RULE + (call ? CALL_RULE : ''), messages: msgs, maxTokens: call ? 250 : 600, signal,
+      key: c.keys[c.provider], model: c.model, system: systemPrompt(includeWeekly) + LOG_RULE + (call ? CALL_RULE : ''), messages: msgs, maxTokens: call ? 250 : 600, signal,
     });
     last = { demo: false };
     recordUse('chat', c.model);
@@ -432,6 +435,7 @@ export function coachNudge({ profile, day } = {}) {
   if (!profile || !profile.heightCm || !profile.weightKg) {
     return '你好，我是你的 AI 健康教練小健（由 AI 回覆，不是真人）。先告訴我你的年齡、身高、體重和性別，我就能幫你計算每日建議。';
   }
+  if (getWeek().goal) return weeklyAdvice();
   const mode = health.ageMode(profile);
   const kid = mode === 'child';
   const s = health.scoreDay(day, profile);
@@ -575,7 +579,7 @@ function lowImpact(t, p) {
 }
 const SALT = '少鹽的做法：醬料另外放、用沾的；少吃醃漬和加工食品（醬菜、香腸、泡麵）；湯不要喝完；每天鹽少於 6 克（約一茶匙）；多吃蔬菜水果。也請照醫師指示用藥、定期量血壓。';
 const SUGAR = '控制血糖：少喝含糖飲料，改喝水或無糖茶；三餐定時定量；用糙米、全麥等全穀取代白飯白麵包；吃飯先吃菜和蛋白質；定期回診追蹤。';
-const PRIVACY = '你的資料（身高體重、飲食、運動紀錄）只存在這支手機的瀏覽器裡，別人看不到，也不會上傳到我們的伺服器。只有在你和 AI 聊天或拍照估熱量時，那一次的內容會送給 AI 服務商來產生回覆；示範模式什麼都不會送出。想清除可以到設定頁刪除資料。';
+const PRIVACY = '你的資料（身高體重、飲食、運動紀錄）只存在這支手機的瀏覽器裡，別人看不到，也不會上傳到我們的伺服器。使用線上 AI 聊天或拍照時，相關內容與健康摘要會送給選定的 AI 服務商；按下週紀錄分析並確認後，才會額外分享最近的週紀錄。示範模式不會送出。想清除可以到設定頁刪除資料。';
 
 function exerciseAdvice(p) {
   const mode = health.ageMode(p);
@@ -648,6 +652,8 @@ export function localAnswer(text = '', p = store.getProfile(), day = store.getDa
   if (/膝蓋|關節|腰痛|背痛|長輩|老人|年紀大|爺爺|奶奶|阿公|阿嬤|骨質/.test(t)) return lowImpact(t, p);
   if (/高血壓|血壓|太鹹|很鹹|鹹|鹽|醬菜|鈉|醬油/.test(t)) return SALT;
   if (/血糖|糖尿病/.test(t)) return SUGAR;
+  if (/積分|兌換/.test(t)) return '目前有 ' + store.getRewards().points + ' 積分。每週健康習慣達標可獲 1 分，累積 5 分可到紀錄頁兌換自訂獎勵。';
+  if (/每週|本週|上週|週紀錄|週目標/.test(t)) return weeklyAdvice();
   if (/我的作息|我的睡眠習慣|我的運動偏好|我喜歡的運動|我的飲食習慣|建立習慣.{0,8}困難|我的生活習慣/.test(t)) {
     const tip = habitTip(p, t) || habitTip(p);
     if (tip) return tip;
@@ -682,3 +688,4 @@ export function demoReply(text = '') {
   for (const [re, answers] of DEMO) if (re.test(text)) return pick(answers) ?? exerciseAdvice(store.getProfile());
   return pick(GENERIC);
 }
+

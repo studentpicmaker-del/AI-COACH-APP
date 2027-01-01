@@ -4,7 +4,8 @@ import { icon } from '../icons.js';
 import { getSettings, setSettings, getProfile, setProfile, setDay, setRewards, setChat, setItem, clearAll, todayKey } from '../store.js';
 import { FOODS } from '../foods.js';
 import { EXERCISES } from '../sensor/exercises.js';
-import { scoreDay, isMinor } from '../health.js';
+import { isMinor } from '../health.js';
+import { weekKey, shiftDay, weekDays } from '../weekly.js';
 import { activityKcal } from '../activities.js';
 
 let root = null;
@@ -54,7 +55,7 @@ function remindCard() {
 function label(t) {
   const hh = Number(t.slice(0, 2));
   if (isMinor(getProfile())) return hh < 10 ? '吃早餐' : hh < 14 ? '記錄午餐' : hh < 20 ? '運動' : '早點睡';
-  return hh < 10 ? '量體重' : hh < 14 ? '記錄午餐' : hh < 20 ? '運動' : '查看今日紀錄';
+  return hh < 10 ? '查看本週健康目標' : hh < 14 ? '記錄午餐' : hh < 20 ? '運動' : '查看今日紀錄';
 }
 
 // ---------- 教練來電 ----------
@@ -95,13 +96,13 @@ function demoCard() {
   return h('div', { class: 'card row between' },
     h('div', {}, h('div', { class: 'bold' }, '載入示範資料'), h('div', { class: 'muted small' }, '示範人物「小安」（10 歲）過去 14 天與今天的紀錄。')),
     h('button', { class: 'btn ghost', onclick: () => {
-      if (!confirm('載入示範資料？個人資料會換成示範人物「小安」，過去 14 天與今天的紀錄、點數、聊天紀錄會被取代。')) return;
+      if (!confirm('載入示範資料？個人資料會換成示範人物「小安」，過去 14 天與今天的紀錄、週目標、積分、聊天紀錄會被取代。')) return;
       loadDemo(); toast('已載入示範資料'); draw();
     } }, '載入'),
   );
 }
 
-// 國小組展示用：小安 10 歲男生，14 天裡約 5 天達標，體重隨成長小幅上升；今天也有早餐、午餐、跳繩與聊天紀錄。
+// 國小組展示用：小安 10 歲男生，包含每週健康目標與身體觀察；今天也有早餐、午餐、跳繩與聊天紀錄。
 // 用固定的資料（不用亂數），每次展示結果都一樣。
 function loadDemo() {
   const p = { name: '小安', age: 10, sex: 'M', heightCm: 140, weightKg: 38, goal: 'keep', activity: 'mid' };
@@ -125,7 +126,7 @@ function loadDemo() {
   const dinners = [['白飯', '煎魚', '炒高麗菜'], ['白飯', '雞腿', '花椰菜'], ['陽春麵', '豆腐', '燙青菜'], ['糙米飯', '滷排骨', '番茄']];
   const passDays = new Set([13, 10, 7, 5, 2]);   // 這幾天有好好運動 → 達標
   const weights = [];
-  const rewards = { points: 0, awarded: {} };
+  const rewards = { points: 1, awarded: {}, weeks: {}, redemptions: [] };
   for (let i = 14; i >= 1; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const date = todayKey(d);
@@ -142,15 +143,17 @@ function loadDemo() {
     }
     if (i % 2 === 0) { day.weightKg = Math.round((37.4 + (14 - i) * 0.04) * 10) / 10; weights.push({ date, kg: day.weightKg }); }
     setDay(day);
-    if (scoreDay(day, p).passed) { rewards.awarded[date] = true; rewards.points += 1; }   // 依達標天數給點
   }
-  // 今天：早餐、午餐、跳繩 300 下（今天的點數保留給使用者自己領）
+  // 今天：早餐、午餐、跳繩 300 下
   const today = todayKey();
   weights.push({ date: today, kg: p.weightKg });
   setItem('weights', weights);
   setDay({ date: today, weightKg: p.weightKg,
     meals: [meal(today, '07:15', ['蛋餅', '豆漿']), meal(today, '12:10', ['雞腿便當'])],
     workouts: [ropeLog(`${today}-w1`, '10:20', 300)] });
+  const key = weekKey(today), last = shiftDay(key, -7);
+  rewards.weeks[last] = { key: last, goal: { habit: 'movement', days: 3 }, checked: weekDays(last).slice(0,3), earned: true, earnedOn: shiftDay(last,2), measurement: { date: last, heightCm: 139.8, weightKg: 37.8 } };
+  rewards.weeks[key] = { key, goal: { habit: 'movement', days: 3 }, checked: [key], earned: false, measurement: { date: today, heightCm: 140, weightKg: 38 } };
   setRewards(rewards);
   const t0 = Date.now() - 60 * 60 * 1000;
   setChat([
@@ -180,3 +183,4 @@ function dangerCard() {
     } }, '清除'),
   );
 }
+

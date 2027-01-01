@@ -57,7 +57,7 @@ export function addWeight(kg, date = todayKey()) {
 }
 
 // ---- 點數與獎勵 ----
-// { points, reward:{name, cost}, awarded:{ 'YYYY-MM-DD': true } }
+// { points, reward:{name, cost}, awarded:舊每日紀錄, weeks:每週紀錄, redemptions:兌換紀錄 }
 // 沒自訂過（reward.custom 不是 true）時，獎勵依年齡給預設值
 export function defaultReward(p = getProfile()) {
   const a = Number(p?.age) || 0;
@@ -66,8 +66,10 @@ export function defaultReward(p = getProfile()) {
 }
 export function getRewards() {
   const r = read('rewards', { points: 0, awarded: {} });
-  r.awarded ||= {}; r.points = Number(r.points) || 0;
-  if (!r.reward?.custom) r.reward = { ...defaultReward(), cost: Number(r.reward?.cost) || 5 };
+  r.awarded ||= {}; r.weeks ||= {}; r.redemptions ||= [];
+  r.points = Math.max(0, Math.floor(Number(r.points) || 0));
+  if (!r.reward?.custom) r.reward = defaultReward();
+  r.reward.cost = 5; // 舊積分保留，改為固定 5 分兌換
   return r;
 }
 export const setRewards = (r) => write('rewards', r);
@@ -110,3 +112,4 @@ export function clearAll({ keepTeacher = true } = {}) {
   keys.forEach((k) => localStorage.removeItem(k));
   emit('*');
 }
+

@@ -48,7 +48,7 @@ export function render(r) {
   bind();
 
   const profileHint = getProfile() ? null
-    : h('div', { class: 'card notice' }, '建立基本資料後，運動會計入每日評分。 ', h('a', { href: '#body' }, '前往建立'));
+    : h('div', { class: 'card notice' }, '建立基本資料後，可以取得個人化運動參考；每週目標請到「紀錄」分頁打卡。 ', h('a', { href: '#body' }, '前往建立'));
 
   els.status = h('div', { class: 'card sensor-bar' });
   els.chips = h('div', { class: 'chip-scroll' });
@@ -414,3 +414,4 @@ function removeWorkout(w) {
   toast('已刪除');
   drawToday();
 }
+

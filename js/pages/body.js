@@ -1,9 +1,10 @@
-// 「身體」：第一次填基本資料；之後看身高、體重、BMI、每日建議熱量，並記錄今天體重。
+// 「身體」：第一次填基本資料；之後看身高、體重、BMI、每日建議熱量，並記錄每週身體觀察。
 import { h, toast } from '../ui.js';
+import { getWeek, getWeeks, weekLabel, lastMeasurement, saveWeeklyMeasurement } from '../weekly.js';
 import { icon } from '../icons.js';
 import { SLEEP, MEALS, SPORTS, BARRIERS, normalizeHabits, habitRows } from '../profile-habits.js';
-import { getProfile, setProfile, addWeight, updateDay, getWeights, todayKey } from '../store.js';
-import { calcBMI, bmiLevel, calcBMR, calcTDEE, dailyTarget, ACTIVITY, GOALS, ageMode, goalsFor, effectiveGoal, PACES, CONDITIONS, proteinTarget } from '../health.js';
+import { getProfile, setProfile, addWeight, updateDay } from '../store.js';
+import { calcBMI, bmiLevel, calcBMR, calcTDEE, dailyTarget, ACTIVITY, ageMode, goalsFor, effectiveGoal, PACES, CONDITIONS, proteinTarget } from '../health.js';
 
 let root = null;
 
@@ -21,11 +22,6 @@ function showInfo(p) {
   const mode = ageMode(p);
   const goal = goalsFor(p)[effectiveGoal(p)];
   const conds = (p.conditions || []).filter((c) => CONDITIONS[c]);
-  const last = getWeights().slice(-1)[0];
-
-  const weightInput = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: '10', max: '250',
-    placeholder: '輸入體重', 'aria-label': '今天的體重（公斤）' });
-
   root.replaceChildren(
     h('div', { class: 'card profile-head' },
       h('div', {},
@@ -35,13 +31,7 @@ function showInfo(p) {
       h('button', { class: 'btn ghost', onclick: () => showForm(p) }, '編輯'),
     ),
     habitCard(p),
-    h('div', { class: 'card' },
-      h('h2', {}, '⚖️ 記錄今天體重'),
-      last ? h('p', { class: 'muted small' }, `上次：${last.date.slice(5).replace('-', '/')}　${last.kg} 公斤`) : '',
-      h('div', { class: 'row' }, weightInput, h('span', { class: 'unit' }, '公斤'),
-        h('button', { class: 'btn', onclick: () => saveWeight(p, weightInput.value) }, '儲存')),
-      h('a', { class: 'link-btn', href: '#coach' }, '沒有體重計？也可以直接告訴 AI 教練', icon('chevron')),
-    ),
+    weeklyMeasurementCard(),
     h('div', { class: 'card' },
       h('div', { class: 'metric-grid' },
         metric('身高', p.heightCm, '公分'),
@@ -214,14 +204,50 @@ function bmiTip(lv, age, mode) {
   }[lv.level];
 }
 
-function saveWeight(p, val) {
-  const kg = Math.round(Number(val) * 10) / 10;
-  if (!(kg >= 10 && kg <= 250)) { toast('請輸入正確的體重'); return; }
-  addWeight(kg);
-  updateDay((d) => { d.weightKg = kg; }, todayKey());
-  setProfile({ ...getProfile(), weightKg: kg });
-  toast(`已記錄 ${kg} 公斤`);
-  showInfo(getProfile());
+// 每週的身高、體重只保留一個測量快照；更正不增加測量次數，也不影響計分。
+function weeklyMeasurementCard() {
+  const w = getWeek(), m = w.measurement, prev = lastMeasurement(w.key);
+  const height = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: 50, max: 230, value: m?.heightCm ?? '', placeholder: '選填', 'aria-label': '本週身高（公分）' });
+  const weight = h('input', { type: 'number', inputmode: 'decimal', step: '0.1', min: 10, max: 250, value: m?.weightKg ?? '', placeholder: '選填', 'aria-label': '本週體重（公斤）' });
+  const line = (label, field, unit) => {
+    const now = m?.[field], before = prev?.[field];
+    const dx = now != null && before != null ? Math.round((now - before) * 10) / 10 : null;
+    return h('div', {},
+      h('div', { class: 'small bold' }, label),
+      h('div', { class: 'small' }, '前次 ' + (before == null ? '未填' : before + ' ' + unit) + '　→　本週 ' + (now == null ? '未填' : now + ' ' + unit)),
+      h('div', { class: 'fine' }, dx == null ? '尚無兩次同項數據可比較' : '差異：' + (dx > 0 ? '+' : '') + dx + ' ' + unit));
+  };
+  const history = Object.values(getWeeks()).filter(x => x.measurement).sort((a,b) => b.key.localeCompare(a.key));
+  const form = h('form', { onsubmit: (e) => {
+    e.preventDefault();
+    const r = saveWeeklyMeasurement({ heightCm: height.value, weightKg: weight.value });
+    if (!r.ok) return toast(r.reason);
+    const data = r.measurement;
+    const p = { ...getProfile() };
+    if (data.heightCm != null) p.heightCm = data.heightCm;
+    if (data.weightKg != null) {
+      p.weightKg = data.weightKg;
+      addWeight(data.weightKg, data.date);
+      updateDay(d => { d.weightKg = data.weightKg; }, data.date);
+    }
+    setProfile(p); toast(m ? '已更正本週觀察' : '已記錄本週身體觀察'); showInfo(p);
+  } }, h('div', { class: 'grid2' },
+    h('div', {}, h('label', {}, '身高（公分）'), height),
+    h('div', {}, h('label', {}, '體重（公斤）'), weight)),
+    h('p', { class: 'fine' }, '選填至少一項即可。使用相同測量方式較容易比較。'),
+    h('button', { class: 'btn block', type: 'submit' }, m ? '更正本週測量資料' : '儲存本週測量資料'));
+  return h('div', { class: 'card' },
+    h('h2', {}, '📏 每週身體觀察'),
+    h('p', { class: 'small muted' }, weekLabel(w.key)),
+    h('p', { class: 'small' }, m ? '本週已測量（' + m.date + '），不必再次量測。' : '每週選一天量測身高或體重，依自己的需要選填。'),
+    m ? h('div', { class: 'weekly-compare' },
+      h('p', { class: 'fine' }, prev ? '比較上次實際紀錄（' + prev.date + '）' : '這是第一筆週測量紀錄'),
+      line('身高', 'heightCm', '公分'), line('體重', 'weightKg', '公斤')) : '',
+    m ? h('details', { class: 'weekly-edit' }, h('summary', {}, '資料輸入錯誤？更正本週資料'), form) : form,
+    h('p', { class: 'fine' }, '身體數據會自然波動，尤其在成長期間。變化只供觀察，不代表健康好壞，也不影響積分。'),
+    h('a', { class: 'link-btn', href: '#score' }, '前往每週健康目標與積分', icon('chevron')),
+    history.length > 1 ? h('details', { class: 'weekly-edit' }, h('summary', {}, '歷週身體觀察紀錄'),
+      history.map(x => h('p', { class: 'small' }, x.measurement.date + '　' + (x.measurement.heightCm != null ? x.measurement.heightCm + ' 公分' : '—') + '　' + (x.measurement.weightKg != null ? x.measurement.weightKg + ' 公斤' : '—')))) : '');
 }
 
 // ---------- 生活習慣摘要 ----------
@@ -410,3 +436,4 @@ function showForm(old, startStep = 0) {
   root.replaceChildren(form);
   displayStep();
 }
+

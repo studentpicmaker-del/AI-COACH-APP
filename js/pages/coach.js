@@ -299,6 +299,7 @@ export function render(root) {
           greetSpeak,
         ),
         greetText,
+      h('a', { class: 'btn ghost block', href: '#score' }, '🌱 查看本週目標與建議'),
         habitNote,
         h('button', { class: 'btn ghost block coach-call', type: 'button', onclick: () => incomingCall({
           ...ai.callOptions(store.getProfile(), store.getDay()),
@@ -328,3 +329,4 @@ export function leave() {
   try { speechSynthesis.cancel(); } catch {}
   unsub?.(); unsub = null;
 }
+

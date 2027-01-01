@@ -1,220 +1,151 @@
-// 「健康紀錄」：今日評分、教練提醒、達標點數、本週分數、本月回顧。
+// 「健康紀錄」：每週一個健康習慣目標、每週一分、固定五分兌換。
 import { h, toast, askAdmin } from '../ui.js';
-import { getProfile, getDay, getRewards, setRewards, getWeights, listDays, todayKey } from '../store.js';
-import { scoreDay, PASS_SCORE, isMinor, workoutMinutes } from '../health.js';
-import { dailyTarget } from '../health.js';
-import { needProfile } from './food.js';
-import { mascot, moodOf } from '../mascot.js';
-import { guessGroups } from '../foods.js';
+import { getProfile, getRewards, todayKey, getDay, listDays } from '../store.js';
+import { isMinor, workoutMinutes } from '../health.js';
+import { HABITS, REWARD_COST, weekKey, weekDays, weekLabel, getWeek, getWeeks, previousWeek, weekProgress, setWeeklyGoal, setHabitDay, setRewardName, redeemReward, weeklyAdvice } from '../weekly.js';
+import * as ai from '../ai/index.js';
 
-let root = null;
-let alive = false;
-let aiMod = null;
-
-export async function render(r) {
-  root = r; alive = true;
-  const p = getProfile();
-  if (!p || !dailyTarget(p)) { root.replaceChildren(needProfile(p ? '基本資料還缺年齡或身高，補齊後才能計算每日評分。' : '先建立基本資料，才能計算每日評分。')); return; }
-  try { aiMod = await import('../ai/index.js'); } catch (e) { console.warn('AI 模組載入失敗', e); }
-  if (!alive) return;
-  draw(p);
-}
-export function leave() { alive = false; }
-
-function draw(p) {
-  const day = getDay();
-  const s = scoreDay(day, p);
-  root.replaceChildren(scoreCard(s, day, p), weekCard(p), badgeCard(p), rewardCard(s, p), monthCard(p));
-}
-
-// ---------- 今日評分（教練表情＋分數） ----------
-function scoreCard(s, day, profile) {
-  let tip = '';
-  try { tip = aiMod?.coachNudge?.({ profile, day, scores: s }) || ''; } catch (e) { console.warn(e); }
-  const has = day.meals.length || day.workouts.length;
-  const m = moodOf(s.total, has);
-  const part = (emoji, label, val, note) => h('div', { class: 'sub-score' },
-    h('div', { class: 'muted small' }, emoji, ' ', label),
-    h('div', { class: 'sub-num' }, val == null ? '—' : val),
-    h('div', { class: 'fine' }, note));
-  return h('div', { class: 'card' },
-    h('div', { class: 'mood-head' },
-      mascot(m.mood, 'mood-face'),
-      h('div', { class: 'grow' },
-        h('div', { class: 'muted small' }, '今日評分'),
-        h('div', { class: 'hero-num' }, h('b', {}, s.total), h('span', {}, ' / 100')),
-        h('span', { class: 'mood-tag ' + m.mood }, `${m.emoji} ${m.label}`),
-      ),
-    ),
-    h('div', { class: 'grid2 mt' },
-      part('🍱', '飲食', s.diet, s.diet == null ? '尚未記錄' : `${s.eaten} / ${s.target} 大卡`),
-      part('🏃', '運動', s.exercise, day.workouts.length ? `約 ${s.minutes} 分鐘・${Math.round(s.burned)} 大卡` : '尚未記錄'),
-    ),
-    statusLine(s, day),
-    tip ? h('div', { class: 'coach-line' }, h('span', { class: 'coach-say' }, '小健：'), h('p', {}, String(tip))) : '',
-    h('p', { class: 'fine' }, s.passed ? '🎉 今天已達標，可以領取點數。' : `💡 今日評分達 ${PASS_SCORE} 分就算達標。`),
+let root, active = false, controller, advice = null, adviceKey = '';
+export function render(r) { root = r; active = true; advice = null; draw(); }
+export function leave() { active = false; controller?.abort(); controller = null; }
+function redraw() { if (active) draw(); }
+function draw() {
+  const key = weekKey(), w = getWeek(key), p = getProfile();
+  root.replaceChildren(
+    h('div', { class: 'card weekly-intro' },
+      h('h2', {}, '🌱 每週健康挑戰'),
+      h('p', { class: 'small muted' }, weekLabel(key)),
+      h('div', { class: 'weekly-steps' },
+        h('div', {}, h('b', {}, '1'), ' 選一個健康習慣'),
+        h('div', {}, h('b', {}, '2'), ' 完成當週目標得 1 分'),
+        h('div', {}, h('b', {}, '3'), ' 累積 5 分換獎勵')),
+      h('p', { class: 'fine' }, '每週一到週日計算。身體測量只用來觀察，不會影響積分。')),
+    goalCard(w), measurementCard(w), adviceCard(w, p), rewardCard(p), historyCard(), monthCard(),
   );
 }
-
-// 客觀狀態（和分數同一套計算，不會跟評語矛盾）
-function statusLine(s, day) {
-  const lines = [];
-  if (s.over) lines.push('🍽️ 今天吃得比建議多了一點');
-  else if (s.under && day.date === todayKey()) lines.push('⏰ 還有餐點沒記錄，分數會再更新');
-  if (!day.workouts.length) lines.push('🏃 今天還沒有運動紀錄');
-  return lines.length ? h('div', { class: 'status-lines' }, lines.map((t) => h('p', { class: 'small' }, t))) : '';
-}
-
-// ---------- 本週徽章 ----------
-function badgeCard(p) {
-  const days = [];
-  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(getDay(todayKey(d))); }
-  const logged = days.filter((d) => d.meals.length || d.workouts.length).length;
-  const passed = days.filter((d) => (d.meals.length || d.workouts.length) && scoreDay(d, p).passed).length;
-  const vegDays = days.filter((d) => d.meals.some((m) => (m.groups || guessGroups(m.name)).includes('蔬菜'))).length;
-  const moveDays = days.filter((d) => d.workouts.length).length;
-  const noSugar = days.filter((d) => d.meals.length && !d.meals.some((m) => /珍奶|奶茶|可樂|汽水|含糖|飲料/.test(m.name))).length;
-  const badges = [
-    { e: '🥇', name: '達標王', got: passed >= 4, hint: `達標 ${passed}/4 天` },
-    { e: '🥦', name: '蔬菜達人', got: vegDays >= 5, hint: `吃蔬菜 ${vegDays}/5 天` },
-    { e: '🔥', name: '運動不間斷', got: moveDays >= 4, hint: `運動 ${moveDays}/4 天` },
-    { e: '🧋', name: '少糖挑戰', got: noSugar >= 5, hint: `無含糖飲料 ${noSugar}/5 天` },
-    { e: '📝', name: '記錄好習慣', got: logged >= 5, hint: `記錄 ${logged}/5 天` },
-  ];
+function goalCard(w) {
+  const p = weekProgress(w), today = todayKey(), previous = previousWeek(w.key);
+  const habit = h('select', { 'aria-label': '健康習慣' }, Object.entries(HABITS).map(([k, item]) =>
+    h('option', { value: k, selected: k === (w.goal?.habit || previous?.goal?.habit || 'movement') }, item.label)));
+  const days = h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 7, step: 1,
+    value: w.goal?.days || (previous?.goal ? Math.max(1, previous.goal.days - (previous.earned ? 0 : 1)) : 3), 'aria-label': '目標天數' });
+  const detail = h('p', { class: 'small muted' }, HABITS[habit.value].detail);
+  habit.addEventListener('change', () => { detail.textContent = HABITS[habit.value].detail; });
+  const canEdit = !w.earned && !w.checked.length;
+  const form = h('form', { onsubmit: (e) => {
+    e.preventDefault();
+    const result = setWeeklyGoal(habit.value, Number(days.value));
+    if (!result.ok) return toast(result.reason);
+    advice = null; toast('已設定本週目標'); redraw();
+  } }, h('div', { class: 'grid2' },
+    h('div', {}, h('label', {}, '健康習慣'), habit),
+    h('div', {}, h('label', {}, '本週完成幾天'), days)),
+    detail,
+    h('button', { class: 'btn block', type: 'submit' }, w.goal ? '更新目標' : '設定本週目標'));
+  const grid = h('div', { class: 'habit-days' }, weekDays(w.key).map((d, i) => {
+    const checked = w.checked.includes(d);
+    return h('button', { type: 'button', class: 'habit-day' + (checked ? ' checked' : ''),
+      disabled: d > today || w.earned, 'aria-pressed': String(checked),
+      'aria-label': d + (checked ? ' 已完成' : ' 未完成'),
+      onclick: () => {
+        const r = setHabitDay(d, !checked);
+        if (!r.ok) return toast(r.reason);
+        advice = null;
+        if (r.earned) toast('⭐ 本週目標達成！自動獲得 1 積分');
+        redraw();
+      } }, h('span', {}, '一二三四五六日'[i]), h('b', {}, checked ? '✓' : '○'), h('span', {}, d.slice(5).replace('-', '/')));
+  }));
   return h('div', { class: 'card' },
-    h('div', { class: 'row between' }, h('h2', {}, '本週徽章'), h('span', { class: 'muted small' }, `${badges.filter((b) => b.got).length} / ${badges.length}`)),
-    h('div', { class: 'badges' }, badges.map((b) =>
-      h('div', { class: 'badge' + (b.got ? ' on' : '') },
-        h('div', { class: 'badge-e' }, b.e), h('div', { class: 'badge-n' }, b.name), h('div', { class: 'fine' }, b.hint)))),
-  );
+    h('h2', {}, '🎯 本週健康目標'),
+    !w.goal ? form : [
+      h('div', { class: 'row between' }, h('strong', {}, HABITS[w.goal.habit].label), h('span', { class: 'bold' }, p.done + ' / ' + p.target + ' 天')),
+      h('div', { class: 'progress thin' }, h('div', { class: 'progress-bar', style: { width: Math.min(100, p.done / p.target * 100) + '%' } })),
+      h('p', { class: 'small muted' }, HABITS[w.goal.habit].detail),
+      grid,
+      h('p', { class: 'small' }, w.earned ? '⭐ 本週已達標，已自動獲得 1 積分；本週不會再重複給分。' : '有做到才勾選（可補記本週已過的日期），達標前可更正。未來日期不能勾選。'),
+      canEdit ? h('details', { class: 'weekly-edit' }, h('summary', {}, '調整本週目標'), form)
+        : h('p', { class: 'fine' }, '開始打卡後，本週目標固定。下週可以重新設定。'),
+    ]);
 }
-
-// ---------- 本週 ----------
-function weekCard(p) {
-  const days = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const day = getDay(todayKey(d));
-    const has = day.meals.length || day.workouts.length;
-    const sc = has ? scoreDay(day, p).total : null;
-    days.push({ label: i === 0 ? '今天' : '日一二三四五六'[d.getDay()], score: sc, today: i === 0, emoji: sc == null ? '·' : moodOf(sc).emoji });
-  }
-  const passed = days.filter((d) => d.score != null && d.score >= PASS_SCORE).length;
+function measurementCard(w) {
+  const m = w.measurement;
   return h('div', { class: 'card' },
-    h('div', { class: 'row between' }, h('h2', {}, '📅 本週'), h('span', { class: 'muted small' }, `達標 ${passed} 天`)),
-    h('div', { class: 'week' }, days.map((d) =>
-      h('div', { class: 'week-col' },
-        h('div', { class: 'week-emoji' }, d.emoji),
-        h('div', { class: 'week-val' }, d.score ?? ''),
-        h('div', { class: 'week-track' },
-          h('div', { class: 'week-bar' + (d.score >= PASS_SCORE ? ' pass' : ''), style: { height: (d.score ?? 0) + '%' } })),
-        h('div', { class: 'week-label' + (d.today ? ' bold' : '') }, d.label)))),
-    h('p', { class: 'fine' }, `虛線為 ${PASS_SCORE} 分達標線`),
-  );
+    h('div', { class: 'row between' }, h('h2', {}, '📏 每週身體觀察'), h('span', { class: 'small muted' }, m ? '已記錄' : '未記錄')),
+    m ? h('p', {}, [m.heightCm != null ? '身高 ' + m.heightCm + ' 公分' : '', m.weightKg != null ? '體重 ' + m.weightKg + ' 公斤' : ''].filter(Boolean).join(' ・ ')) : h('p', { class: 'small muted' }, '每週選一天量測並記下身高或體重（選填），在身體頁查看與上次的差異。'),
+    h('a', { class: 'btn ghost block', href: '#body' }, m ? '查看本週測量與比較' : '前往身體頁記錄'));
 }
-
-// ---------- 本月回顧 ----------
-function monthCard(p) {
+function adviceCard(w, profile) {
+  const key = JSON.stringify([w, getWeeks(), profile]);
+  if (key !== adviceKey) { advice = null; adviceKey = key; }
+  const local = weeklyAdvice(w.key);
+  const out = h('p', { class: 'weekly-advice', role: 'status' }, advice?.text || local);
+  const status = h('p', { class: 'fine' }, advice?.label || '本機建議（依本週及上週目標紀錄更新）');
+  const btn = h('button', { class: 'btn secondary block', type: 'button', disabled: !profile || !!controller, onclick: async () => {
+    if (ai.isDemo()) { out.textContent = local; status.textContent = '示範模式：未設定 AI 連線或沒有網路，使用本機建議。'; return; }
+    if (isMinor(profile) || !(Number(profile?.age) >= 18)) { if (!await askAdmin('未成年或年齡未確認：若同意將近期週紀錄與健康摘要傳送給 AI 服務，請家長輸入管理密碼。')) return; }
+    if (!active || key !== adviceKey || controller || !confirm('將近期週紀錄（含實際填寫的身高、體重）與健康摘要傳送給設定的 AI 服務，產生建議？')) return;
+    controller = new AbortController(); const signal = controller.signal;
+    btn.disabled = true; out.textContent = '正在分析最近的週紀錄…';
+    try {
+      const answer = await ai.chat([{ role: 'user', content: '請依實際的每週健康習慣與身體觀察紀錄，提供下一步適合的健康習慣建議。不要依體重變化評估成敗，不提供減重或熱量目標。' }], { signal, includeWeekly: true });
+      if (signal.aborted || !active || key !== adviceKey) return;
+      const result = ai.lastStatus();
+      advice = { text: result.demo ? local : (answer || local), label: result.demo ? '本機建議：' + (result.reason || 'AI 暫時無法使用') : 'AI 依最近週紀錄提供的建議' };
+      out.textContent = advice.text; status.textContent = advice.label;
+    } catch { if (!signal.aborted && active) { out.textContent = local; status.textContent = 'AI 暫時無法使用，顯示本機建議。'; } }
+    finally { if (controller?.signal === signal) { controller = null; if (active) redraw(); } }
+  } }, '請 AI 分析週紀錄');
+  return h('div', { class: 'card' }, h('h2', {}, '💬 教練的每週建議'), out, status, btn,
+    h('p', { class: 'fine' }, !profile ? '先建立基本資料即可使用 AI 分析。' : '週紀錄預設保留在此裝置。線上分析需本人確認，未成年另需家長確認。'));
+}
+function rewardCard(profile) {
+  const rw = getRewards(), left = Math.max(0, REWARD_COST - rw.points);
+  const name = h('input', { type: 'text', maxlength: 32, value: rw.reward.name, 'aria-label': '自訂獎勵名稱' });
+  const needsGuardian = !profile || !(Number(profile.age) >= 2) || isMinor(profile);
+  const guard = async (text) => !needsGuardian || askAdmin(text);
+  const editor = h('form', { class: 'weekly-edit', onsubmit: async (e) => {
+    e.preventDefault(); const value = name.value.trim(); if (!value) return toast('請輸入獎勵名稱');
+    if (!await guard('更改獎勵前，請家長輸入管理密碼確認。')) return;
+    if (setRewardName(value)) { toast('已更新獎勵'); redraw(); }
+  } }, h('label', {}, '自訂想要的獎勵'), name, h('button', { class: 'btn ghost block mt', type: 'submit' }, '儲存獎勵'));
+  return h('div', { class: 'card' },
+    h('div', { class: 'row between' }, h('h2', {}, '🎁 我的積分與獎勵'), h('span', { class: 'weekly-points' }, rw.points + ' 分')),
+    h('p', {}, '獎勵：', h('strong', {}, rw.reward.name)),
+    h('div', { class: 'reward-stars', 'aria-label': `${Math.min(rw.points, REWARD_COST)} / 5 積分` }, Array.from({ length: REWARD_COST }, (_, i) => h('span', { class: i < rw.points ? 'filled' : '' }, i < rw.points ? '★' : '☆'))),
+    h('p', { class: 'small muted' }, left ? '還差 ' + left + ' 分即可兌換。' : '已達 5 分，可以兌換！', ' 每次兌換固定扣 5 分。'),
+    h('button', { class: 'btn block', disabled: !!left, onclick: async () => {
+      const current = getRewards();
+      if (current.points < REWARD_COST) return;
+      if (needsGuardian) { if (!await guard('兌換「' + current.reward.name + '」請家長確認。')) return; }
+      else if (!confirm('使用 5 積分兌換「' + current.reward.name + '」？')) return;
+      if (!redeemReward(current.reward.name)) { toast('積分或獎勵已變更，請再確認'); redraw(); return; }
+      toast('🎉 已兌換：' + current.reward.name); redraw();
+    } }, '用 5 分兌換'),
+    h('details', { class: 'weekly-edit' }, h('summary', {}, '自訂獎勵'), editor,
+      needsGuardian ? h('p', { class: 'fine' }, '未成年或未填年齡者更改及兌換獎勵需家長確認。') : ''),
+    rw.redemptions.length ? h('details', { class: 'weekly-edit' }, h('summary', {}, '兌換紀錄'), rw.redemptions.map((r) =>
+      h('p', { class: 'small' }, r.date + '　' + r.name + '（−5 分）'))) : '',
+    h('p', { class: 'fine' }, '先前已獲得但尚未使用的點數仍然保留。獎勵由自己與家人約定，App 不提供實物。'));
+}
+function historyCard() {
+  const records = Object.values(getWeeks()).sort((a, b) => b.key.localeCompare(a.key));
+  return h('div', { class: 'card' }, h('h2', {}, '📅 歷週紀錄'),
+    records.length ? records.map(w => {
+      const p = weekProgress(w);
+      return h('div', { class: 'weekly-history' }, h('p', { class: 'small bold' }, weekLabel(w.key)),
+        h('div', { class: 'row between small' }, h('span', {}, w.goal ? HABITS[w.goal.habit].label + '　' + p.done + '/' + p.target + ' 天' : '尚未設定目標'),
+          h('span', { class: 'muted' }, w.earned ? '⭐ +1 分' : '未獲積分')),
+        h('p', { class: 'fine' }, w.measurement ? '已記錄身體觀察' : '無身體觀察紀錄'));
+    }) : h('p', { class: 'muted small' }, '開始設定本週目標，這裡會累積每週紀錄。'));
+}
+function monthCard() {
   const month = todayKey().slice(0, 7);
-  const weights = getWeights().filter((w) => w.date.startsWith(month));
-  const days = listDays().filter((d) => d.startsWith(month)).map((k) => getDay(k));
-  const recorded = days.filter((d) => d.meals.length || d.workouts.length || d.weightKg);
-  const mins = days.reduce((s, d) => s + d.workouts.reduce((a, w) => a + workoutMinutes(w), 0), 0);
-  const best = recorded.reduce((m, d) => Math.max(m, scoreDay(d, p).total), 0);
-  const change = weights.length >= 2 ? Math.round((weights[weights.length - 1].kg - weights[0].kg) * 10) / 10 : null;
-
-  return h('div', { class: 'card' },
-    h('h2', {}, `📈 ${Number(month.slice(5))} 月成長回顧`),
-    h('div', { class: 'row between' }, h('span', { class: 'small bold' }, '體重變化'),
-      change == null ? '' : h('span', { class: 'small' }, change === 0 ? '持平' : `${change > 0 ? '+' : ''}${change} 公斤`)),
-    weights.length >= 2 ? weightChart(weights) : h('p', { class: 'muted small' }, '本月記錄兩次以上體重後，會顯示變化圖。'),
+  const days = listDays().filter(k => k.startsWith(month)).map(k => getDay(k));
+  const logged = days.filter(d => d.meals.length || d.workouts.length).length;
+  const mins = days.reduce((s,d) => s + d.workouts.reduce((a,w) => a + workoutMinutes(w), 0), 0);
+  return h('div', { class: 'card' }, h('h2', {}, '📈 本月活動回顧'),
     h('div', { class: 'stat-row' },
-      mini(mins.toLocaleString(), '運動分鐘'),
-      mini(recorded.length, '記錄天數'),
-      mini(best || '—', '最高分'),
-    ),
-  );
-}
-function mini(num, label) {
-  return h('div', { class: 'mini' }, h('div', { class: 'mini-num' }, String(num)), h('div', { class: 'fine' }, label));
-}
-
-// ---------- 達標點數 ----------
-function rewardCard(s, p) {
-  const minor = isMinor(p);
-  const guard = async (why) => !minor || askAdmin(why);
-  const rw = getRewards();
-  rw.awarded ||= {};
-  const today = todayKey();
-  const got = !!rw.awarded[today];
-  const left = Math.max(0, rw.reward.cost - rw.points);
-
-  const claim = got ? h('p', { class: 'muted small' }, '今天的點數已領取。')
-    : s.passed ? h('button', { class: 'btn block', onclick: () => {
-        const r = getRewards(); r.awarded ||= {};
-        if (r.awarded[today]) return;
-        r.awarded[today] = true; r.points += 1; setRewards(r);
-        toast('已領取 1 點 ⭐'); draw(getProfile());
-      } }, '領取今日點數')
-    : h('p', { class: 'muted small' }, `每日評分達 ${PASS_SCORE} 分可領 1 點。`);
-
-  const pct = Math.min(100, Math.round((rw.points / rw.reward.cost) * 100));
-  const nameIn = h('input', { type: 'text', maxlength: '16', value: rw.reward.name, 'aria-label': '獎勵名稱' });
-  const costIn = h('input', { type: 'number', min: '1', max: '100', value: rw.reward.cost, 'aria-label': '所需點數' });
-  const editor = h('div', { class: 'reward-edit', hidden: true },
-    h('div', { class: 'grid2' }, h('div', {}, h('label', {}, '獎勵'), nameIn), h('div', {}, h('label', {}, '所需點數'), costIn)),
-    minor ? h('p', { class: 'fine' }, '🔒 未成年改獎勵需要家長輸入管理密碼。') : '',
-    h('button', { class: 'btn secondary block mt', onclick: async () => {
-      const cost = Math.round(Number(costIn.value));
-      if (!nameIn.value.trim() || !(cost >= 1 && cost <= 100)) return toast('請輸入獎勵與點數');
-      if (!(await guard('改獎勵前，請家長輸入管理密碼確認。'))) return;
-      const r = getRewards();
-      r.reward = { name: nameIn.value.trim(), cost, custom: true }; setRewards(r); toast('已更新'); draw(getProfile());
-    } }, '儲存'));
-
-  return h('div', { class: 'card' },
-    h('div', { class: 'row between' }, h('h2', {}, '🎁 集點換獎勵'), h('span', { class: 'bold' }, `${rw.points} 點`)),
-    h('div', { class: 'row between small' }, h('span', {}, `目標：${rw.reward.name}`), h('span', { class: 'muted' }, left ? `還差 ${left} 點` : '已達成')),
-    h('div', { class: 'progress thin' }, h('div', { class: 'progress-bar', style: { width: pct + '%' } })),
-    claim,
-    left === 0 ? h('button', { class: 'btn secondary block mt', onclick: async () => {
-      const r0 = getRewards();
-      if (r0.points < r0.reward.cost) return;
-      if (minor) { if (!(await askAdmin(`兌換「${r0.reward.name}」（${r0.reward.cost} 點），請家長輸入管理密碼確認。`))) return; }
-      else if (!confirm(`使用 ${r0.reward.cost} 點兌換「${r0.reward.name}」？`)) return;
-      const r = getRewards();
-      r.points -= r.reward.cost; setRewards(r);
-      toast(`🎉 已兌換：${r.reward.name}`); draw(getProfile());
-    } }, `兌換 ${rw.reward.name}`) : '',
-    h('button', { class: 'link-btn', onclick: () => { editor.hidden = !editor.hidden; } }, '自訂獎勵'),
-    editor,
-  );
-}
-
-// 用 SVG 畫體重折線圖（不需要外部函式庫）
-function weightChart(ws) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const W = 320, H = 140, L = 36, R = 10, T = 12, B = 24;
-  const kgs = ws.map((w) => w.kg);
-  let min = Math.min(...kgs), max = Math.max(...kgs);
-  if (max - min < 1) { const m = (max + min) / 2; min = m - 0.5; max = m + 0.5; }
-  const x = (i) => L + (ws.length === 1 ? 0 : (i * (W - L - R)) / (ws.length - 1));
-  const y = (kg) => T + ((max - kg) * (H - T - B)) / (max - min);
-  const el = (tag, attrs, text) => {
-    const e = document.createElementNS(NS, tag);
-    Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
-    if (text != null) e.textContent = text;
-    return e;
-  };
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `體重從 ${kgs[0]} 公斤到 ${kgs[kgs.length - 1]} 公斤` });
-  [max, min].forEach((v) => {
-    svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'chart-grid' }));
-    svg.append(el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'chart-text' }, v.toFixed(1)));
-  });
-  svg.append(el('polyline', { points: ws.map((w, i) => `${x(i)},${y(w.kg)}`).join(' '), class: 'chart-line' }));
-  const li = ws.length - 1;
-  svg.append(el('circle', { cx: x(li), cy: y(ws[li].kg), r: 4, class: 'chart-dot' }));
-  [0, li].forEach((i) => svg.append(el('text', { x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : 'end', class: 'chart-text' },
-    ws[i].date.slice(5).replace('-', '/'))));
-  return svg;
+      h('div', { class: 'mini' }, h('div', { class: 'mini-num' }, mins), h('div', { class: 'fine' }, '活動分鐘')),
+      h('div', { class: 'mini' }, h('div', { class: 'mini-num' }, logged), h('div', { class: 'fine' }, '飲食／運動記錄天數'))),
+    h('p', { class: 'fine' }, '這些紀錄只供回顧，不另計分。'));
 }
